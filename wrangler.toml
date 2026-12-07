@@ -4,6 +4,10 @@ compatibility_date = "2026-06-01"
 
 # Every 5 minutes: registers the slash commands when they change, and counts
 # results nobody confirmed within 24 hours
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
 [triggers]
 crons = ["*/5 * * * *"]
 
