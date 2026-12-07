@@ -20,10 +20,11 @@ const SCHEMA = [
     games INTEGER NOT NULL DEFAULT 0,
     streak INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, mode))`,
-  // Each server's ladder channel
+  // Each server's ladder channel, and its name for the website
   `CREATE TABLE IF NOT EXISTS guilds (
     guild_id TEXT PRIMARY KEY,
     channel_id TEXT NOT NULL,
+    name TEXT,
     setup_by TEXT,
     setup_at INTEGER)`,
   // Every reported match. status: pending, disputed, confirmed or cancelled
@@ -57,6 +58,12 @@ let ready = false;
 export async function ensureSchema(env) {
   if (ready) return;
   await env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql)));
+  // Databases created before the website existed don't have the server name column yet
+  try {
+    await env.DB.prepare("ALTER TABLE guilds ADD COLUMN name TEXT").run();
+  } catch {
+    // already there
+  }
   ready = true;
 }
 

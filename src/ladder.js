@@ -18,16 +18,17 @@ const AUTO_CONFIRM_HOURS = 24; // unconfirmed results count after this long
 const LADDER_SIZE = 10;
 
 // Rank names from Puzzle Pirates' own standings
-const TIERS = [
+export const TIERS = [
   [1500, "Ultimate"], [1400, "Legendary"], [1300, "Grand-Master"], [1200, "Renowned"],
   [1100, "Master"], [1000, "Respected"], [900, "Distinguished"], [800, "Able"], [-Infinity, "Piddling"],
 ];
-const tier = (r) => TIERS.find(([min]) => r >= min)[1];
+export const tier = (r) => TIERS.find(([min]) => r >= min)[1];
 const MODE_NAME = { duel: "Duel", team: "Team battle" };
 
 // ---------- Entry point for slash commands and buttons ----------
 
-export async function handle(i, env) {
+// origin is the bot's own web address, used to link to the leaderboard site
+export async function handle(i, env, origin) {
   if (!i.guild_id) return privately("Use the Cadesim ladder in a server, not in DMs.");
   try {
     if (i.type === 3) return await button(i, env);
@@ -47,7 +48,7 @@ export async function handle(i, env) {
       case "register": return await register(i, env, opts.pirate);
       case "duel": return await report(i, env, "duel", opts);
       case "team": return await report(i, env, "team", opts);
-      case "ladder": return await ladder(i, env, opts.scope || "alliance", opts.mode || "duel");
+      case "ladder": return await ladder(i, env, opts.scope || "alliance", opts.mode || "duel", origin);
       case "stats": return await stats(i, env, opts.pirate || userOf(i));
       case "resolve": return await resolve(i, env, opts);
     }
@@ -63,10 +64,17 @@ export async function handle(i, env) {
 async function setup(i, env) {
   if (!isManager(i)) return privately("Only server managers can set up the ladder.");
   const channel = i.data.options?.find((o) => o.name === "channel")?.value;
+  let name = null;
+  try {
+    name = (await api(env, `/guilds/${i.guild_id}`)).name; // shown on the website
+  } catch (err) {
+    console.error("Couldn't read the server name (will retry later):", err.message);
+  }
   await run(env,
-    `INSERT INTO guilds (guild_id, channel_id, setup_by, setup_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (guild_id) DO UPDATE SET channel_id = excluded.channel_id, setup_by = excluded.setup_by, setup_at = excluded.setup_at`,
-    i.guild_id, channel, userOf(i), Date.now());
+    `INSERT INTO guilds (guild_id, channel_id, name, setup_by, setup_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (guild_id) DO UPDATE SET channel_id = excluded.channel_id, name = COALESCE(excluded.name, guilds.name),
+       setup_by = excluded.setup_by, setup_at = excluded.setup_at`,
+    i.guild_id, channel, name, userOf(i), Date.now());
   return privately(`✅ The Cadesim ladder now lives in <#${channel}>.\n` +
     `Make sure I can see and post in that channel. Players join with \`/cadesim register\`.`);
 }
@@ -236,6 +244,19 @@ export async function autoConfirm(env) {
   }
 }
 
+// Fills in the names of servers set up before the website existed (a few per run)
+export async function fillServerNames(env) {
+  const missing = await all(env, "SELECT guild_id FROM guilds WHERE name IS NULL LIMIT 5");
+  for (const { guild_id } of missing) {
+    try {
+      const g = await api(env, `/guilds/${guild_id}`);
+      await run(env, "UPDATE guilds SET name = ? WHERE guild_id = ?", g.name, guild_id);
+    } catch (err) {
+      console.error(`Couldn't read the name of server ${guild_id}:`, err.message);
+    }
+  }
+}
+
 // Tells Discord about the commands when they change (they work in every server the bot is in)
 export async function registerCommands(env) {
   const done = await one(env, "SELECT value FROM meta WHERE key = 'commands_version'");
@@ -320,7 +341,7 @@ async function settle(env, match, players) {
 
 // ---------- /cadesim ladder ----------
 
-async function ladder(i, env, scope, mode) {
+async function ladder(i, env, scope, mode, origin) {
   const me = userOf(i);
   const rows = scope === "server"
     ? await all(env,
@@ -344,9 +365,10 @@ async function ladder(i, env, scope, mode) {
   return message(null, {
     embeds: [{
       title: `🏴‍☠️ ${scope === "server" ? "Server" : "Alliance"} ladder · ${mode === "duel" ? "Duels" : "Team battles"}`,
+      ...(origin ? { url: `${origin}/?mode=${mode}${scope === "server" ? `&server=${i.guild_id}` : ""}` } : {}),
       description: lines.join("\n"),
       color: scope === "server" ? 0x1f6870 : 0xa87418,
-      footer: { text: `${rows.length} pirate${rows.length === 1 ? "" : "s"} ranked · /cadesim stats for details` },
+      footer: { text: `${rows.length} pirate${rows.length === 1 ? "" : "s"} ranked · click the title for the full ladder` },
     }],
   });
 }
