@@ -23,9 +23,9 @@ It runs as a Cloudflare Worker with a D1 database (both free), so there's no ser
 | 1300 | Grand-Master |
 | 1200 | Renowned |
 | 1100 | Master |
-| 1000 | Distinguished |
-| 900 | Respected |
-| 800 | Mediocre |
+| 1000 | Respected |
+| 900 | Distinguished |
+| 800 | Able |
 | below 800 | Piddling |
 
 ## Commands
