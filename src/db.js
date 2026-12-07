@@ -1,0 +1,67 @@
+// The database (Cloudflare D1). The tables are created automatically the first time.
+
+const SCHEMA = [
+  // One row per registered pirate, by Discord user ID (the same in every server).
+  // home_guild is the server they registered in: its own ladder lists them.
+  `CREATE TABLE IF NOT EXISTS players (
+    user_id TEXT PRIMARY KEY,
+    pirate TEXT NOT NULL,
+    pirate_key TEXT NOT NULL UNIQUE,
+    home_guild TEXT NOT NULL,
+    registered_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS players_by_home ON players (home_guild)`,
+  // Ratings, one row per pirate per mode ("duel" or "team")
+  `CREATE TABLE IF NOT EXISTS ratings (
+    user_id TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    wins INTEGER NOT NULL DEFAULT 0,
+    losses INTEGER NOT NULL DEFAULT 0,
+    games INTEGER NOT NULL DEFAULT 0,
+    streak INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, mode))`,
+  // Each server's ladder channel
+  `CREATE TABLE IF NOT EXISTS guilds (
+    guild_id TEXT PRIMARY KEY,
+    channel_id TEXT NOT NULL,
+    setup_by TEXT,
+    setup_at INTEGER)`,
+  // Every reported match. status: pending, disputed, confirmed or cancelled
+  `CREATE TABLE IF NOT EXISTS matches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mode TEXT NOT NULL,
+    guild_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    reporter TEXT NOT NULL,
+    status TEXT NOT NULL,
+    reported_at INTEGER NOT NULL,
+    settled_at INTEGER,
+    rated INTEGER,
+    day TEXT,
+    lineup TEXT)`,
+  // Who was in each match, on which side (W = winners, L = losers), and their rating change
+  `CREATE TABLE IF NOT EXISTS match_players (
+    match_id INTEGER NOT NULL,
+    user_id TEXT NOT NULL,
+    side TEXT NOT NULL,
+    confirmer INTEGER NOT NULL DEFAULT 0,
+    before_rating INTEGER,
+    after_rating INTEGER,
+    PRIMARY KEY (match_id, user_id))`,
+  `CREATE INDEX IF NOT EXISTS matches_by_status ON matches (status, reported_at)`,
+  `CREATE INDEX IF NOT EXISTS match_players_by_user ON match_players (user_id)`,
+  `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
+];
+
+let ready = false;
+export async function ensureSchema(env) {
+  if (ready) return;
+  await env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql)));
+  ready = true;
+}
+
+export const all = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args).all()).results;
+export const one = (env, sql, ...args) => env.DB.prepare(sql).bind(...args).first();
+export const run = (env, sql, ...args) => env.DB.prepare(sql).bind(...args).run();
+export const stmt = (env, sql, ...args) => env.DB.prepare(sql).bind(...args);
+export const marks = (list) => list.map(() => "?").join(",");

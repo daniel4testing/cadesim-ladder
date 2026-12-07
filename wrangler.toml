@@ -1,0 +1,22 @@
+name = "cadesim-ladder"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+# Every 5 minutes: registers the slash commands when they change, and counts
+# results nobody confirmed within 24 hours
+[triggers]
+crons = ["*/5 * * * *"]
+
+# The ladder's database. Create it in Cloudflare (Storage & Databases > D1),
+# then paste its Database ID below.
+[[d1_databases]]
+binding = "DB"
+database_name = "cadesim-ladder"
+database_id = "PASTE-YOUR-DATABASE-ID-HERE"
+
+[vars]
+# Discord Developer Portal > your app > General Information > Public Key
+DISCORD_PUBLIC_KEY = "PASTE-YOUR-PUBLIC-KEY-HERE"
+
+# The bot token is a secret: add it in Cloudflare (Settings > Variables and Secrets)
+# as DISCORD_BOT_TOKEN. Never put it in this file.
