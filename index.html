@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadesim Ladder</title>
+<meta name="description" content="The alliance's battle navigation rankings, from Cadesim duels and team battles.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚔️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;0,700;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --water: #14435A;       /* battle board water */
+    --water-deep: #0E3245;
+    --tile: rgba(255, 255, 255, 0.06);
+    --foam: #EAF1EE;        /* page background */
+    --paper: #F7FAF8;       /* table surface */
+    --ink: #13232D;
+    --muted: #5A6B73;
+    --line: #C8D6D3;
+    --brass: #A8761C;
+    --brass-soft: #E9D6A8;
+    --signal: #B23A2E;      /* losses */
+    --gain: #2F7A4E;        /* wins */
+    --serif: "Spectral", Georgia, "Times New Roman", serif;
+    --sans: "Alegreya Sans", "Gill Sans", "Segoe UI", system-ui, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --water: #123A4E;
+      --water-deep: #0B2433;
+      --tile: rgba(255, 255, 255, 0.05);
+      --foam: #0D1D26;
+      --paper: #132833;
+      --ink: #E4EEEA;
+      --muted: #9DB0B4;
+      --line: #284451;
+      --brass: #E0B455;
+      --brass-soft: #4A3C1C;
+      --signal: #F08A7A;
+      --gain: #7FCB97;
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--foam); color: var(--ink); font: 1.0625rem/1.5 var(--sans); }
+  a { color: inherit; }
+  a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 3px solid var(--brass); outline-offset: 2px;
+  }
+  .wrap { max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; }
+
+  /* ---------- The battle board header ---------- */
+  .board {
+    color: #F2F6F4;
+    background-color: var(--water);
+    background-image:
+      linear-gradient(var(--tile) 1px, transparent 1px),
+      linear-gradient(90deg, var(--tile) 1px, transparent 1px),
+      radial-gradient(ellipse at 20% 0%, rgba(255,255,255,0.08), transparent 60%),
+      linear-gradient(180deg, var(--water), var(--water-deep));
+    background-size: 44px 44px, 44px 44px, 100% 100%, 100% 100%;
+    border-bottom: 4px solid var(--brass);
+  }
+  .board .wrap { padding-top: 2.25rem; padding-bottom: 1.75rem; }
+  .title { display: flex; align-items: center; gap: 0.9rem; }
+  .mark { width: 3.1rem; height: 3.1rem; flex: none; color: #E9C774; }
+  h1 { margin: 0; font: 700 clamp(2.1rem, 6vw, 3.1rem)/1 var(--serif); letter-spacing: -0.01em; }
+  .lede { margin: 0.4rem 0 0; color: #C9DAD8; font-size: 1.05rem; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; margin-top: 1.6rem; }
+  .field { display: flex; flex-direction: column; gap: 0.3rem; }
+  .field label, .field .label { font-size: 0.85rem; color: #C9DAD8; }
+  .modes { display: flex; border: 1px solid rgba(255,255,255,0.35); border-radius: 4px; overflow: hidden; }
+  .modes button {
+    font: 500 0.98rem/1 var(--sans); color: #F2F6F4; background: transparent; cursor: pointer;
+    border: 0; padding: 0.6rem 0.95rem; min-height: 2.5rem;
+  }
+  .modes button + button { border-left: 1px solid rgba(255,255,255,0.35); }
+  .modes button[aria-pressed="true"] { background: #F2F6F4; color: var(--water-deep); }
+  .board select, .board input {
+    font: inherit; font-size: 0.98rem; color: #F2F6F4; background: rgba(0,0,0,0.18);
+    border: 1px solid rgba(255,255,255,0.35); border-radius: 4px; padding: 0.5rem 0.7rem; min-height: 2.5rem;
+  }
+  .board select { max-width: 16rem; }
+  .board select option { color: #13232D; background: #fff; }
+  .board input::placeholder { color: #A9BFBE; }
+  .search { flex: 1; min-width: 12rem; }
+  .search input { width: 100%; }
+
+  /* ---------- Flagship line (the #1 pirate) ---------- */
+  .flagship { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; padding: 1.5rem 0 0.25rem; }
+  .flagship .crown { font: 600 0.95rem/1 var(--sans); color: var(--brass); }
+  .flagship .who { font: 700 clamp(1.6rem, 4.5vw, 2.2rem)/1.1 var(--serif); text-decoration: none; }
+  .flagship .who:hover { text-decoration: underline; }
+  .flagship .what { color: var(--muted); }
+
+  /* ---------- Leaderboard table ---------- */
+  .table-wrap { margin-top: 1rem; overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  caption { text-align: left; padding: 0.9rem 1rem 0.5rem; font-size: 0.9rem; color: var(--muted); caption-side: top; }
+  th { text-align: left; font: 500 0.85rem/1.2 var(--sans); color: var(--muted); padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  th.num, td.num { text-align: right; }
+  .pos { width: 3.25rem; font: 700 1.15rem/1 var(--serif); color: var(--muted); }
+  tr.top .pos { color: var(--brass); }
+  .medal { font-size: 1.15rem; }
+  .pirate { font: 600 1.08rem/1.25 var(--serif); }
+  .pirate a { text-decoration: none; }
+  .pirate a:hover { text-decoration: underline; }
+  .sub { display: block; font: 400 0.85rem/1.3 var(--sans); color: var(--muted); margin-top: 0.1rem; }
+  .prov { font-style: italic; }
+  .rating { font: 700 1.2rem/1 var(--serif); }
+  .standing {
+    display: inline-block; font-size: 0.88rem; font-weight: 500; white-space: nowrap;
+    padding: 0.1rem 0.5rem; border-radius: 3px; border: 1px solid var(--line);
+  }
+  .standing.high { border-color: var(--brass); color: var(--brass); }
+  .standing.peak { background: var(--brass); border-color: var(--brass); color: var(--paper); }
+  .w { color: var(--gain); }
+  .l { color: var(--signal); }
+  .empty { padding: 2.25rem 1rem; text-align: center; color: var(--muted); font: italic 1.15rem/1.5 var(--serif); }
+
+  /* ---------- Recent battles and rank guide ---------- */
+  .lower { display: grid; grid-template-columns: 1.4fr 1fr; gap: 2rem; margin: 2.5rem 0 3rem; }
+  h2 { margin: 0 0 0.75rem; font: 600 1.45rem/1.2 var(--serif); }
+  .battles { list-style: none; margin: 0; padding: 0; }
+  .battles li { padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
+  .battles li:first-child { padding-top: 0; }
+  .battles .line { font: 400 1.02rem/1.4 var(--serif); }
+  .battles .line b { font-weight: 600; }
+  .battles .meta { font-size: 0.88rem; color: var(--muted); margin-top: 0.15rem; }
+  .battles .chg { white-space: nowrap; }
+  .guide { list-style: none; margin: 0; padding: 0; border-left: 3px solid var(--line); }
+  .guide li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0 0.3rem 0.85rem; }
+  .guide .range { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .guide li.peak { font-weight: 700; color: var(--brass); }
+  .note { margin-top: 1rem; font-size: 0.92rem; color: var(--muted); }
+  .note code { font-size: 0.9em; background: var(--paper); border: 1px solid var(--line); border-radius: 3px; padding: 0 0.25rem; }
+
+  .status { margin-top: 1.25rem; color: var(--muted); }
+  footer { border-top: 1px solid var(--line); padding: 1.25rem 0 2rem; font-size: 0.9rem; color: var(--muted); }
+
+  @media (max-width: 44rem) {
+    .lower { grid-template-columns: 1fr; gap: 2.25rem; }
+  }
+  @media (max-width: 36rem) {
+    .col-rate, .col-streak { display: none; }
+    td, th { padding-left: 0.55rem; padding-right: 0.55rem; }
+    .pos { width: 2.5rem; }
+    .board select { max-width: 100%; }
+    .controls .field:not(.search) { flex: 1 1 auto; }
+  }
+  .standing-inline { display: none; }
+  @media (max-width: 26rem) {
+    .col-standing { display: none; }
+    .standing-inline { display: inline; }
+  }
+</style>
+</head>
+<body>
+<header class="board">
+  <div class="wrap">
+    <div class="title">
+      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
+          <path d="M12 12 L52 52"/><path d="M52 12 L12 52"/>
+          <path d="M8 18 l10 -10"/><path d="M46 8 l10 10"/>
+        </g>
+        <circle cx="32" cy="32" r="6.5" fill="currentColor"/>
+      </svg>
+      <div>
+        <h1 id="title">Cadesim Ladder</h1>
+        <p class="lede" id="lede">The alliance’s battle navigation rankings</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="field">
+        <span class="label" id="mode-label">Battles</span>
+        <div class="modes" role="group" aria-labelledby="mode-label">
+          <button type="button" data-mode="duel">Duels</button>
+          <button type="button" data-mode="team">Team battles</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="scope">Ladder</label>
+        <select id="scope"><option value="">Whole alliance</option></select>
+      </div>
+      <div class="field search">
+        <label for="find">Find a pirate</label>
+        <input id="find" type="search" placeholder="Pirate name" autocomplete="off">
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="flagship" id="flagship" hidden></p>
+  <p class="status" id="status">Reading the ladder…</p>
+
+  <div class="table-wrap" id="table-wrap" hidden>
+    <table>
+      <caption id="caption"></caption>
+      <thead>
+        <tr>
+          <th scope="col" class="pos">#</th>
+          <th scope="col">Pirate</th>
+          <th scope="col" class="col-standing">Rank</th>
+          <th scope="col" class="num">Rating</th>
+          <th scope="col" class="num">Won–lost</th>
+          <th scope="col" class="num col-rate">Win rate</th>
+          <th scope="col" class="num col-streak">Streak</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="empty" id="no-match" hidden>No pirate by that name on this ladder.</p>
+  </div>
+
+  <div class="lower">
+    <section aria-labelledby="recent-title">
+      <h2 id="recent-title">Recent battles</h2>
+      <ul class="battles" id="battles"></ul>
+      <p class="note" id="no-battles" hidden>No battles yet. They appear here once a result is confirmed in Discord.</p>
+    </section>
+    <section aria-labelledby="guide-title">
+      <h2 id="guide-title">Ranks</h2>
+      <ul class="guide" id="guide"></ul>
+      <p class="note">Everyone starts at 1050. Beating a stronger opponent earns more points. Pirates are marked <i>provisional</i> until they’ve played 5 games. Join from Discord with <code>/cadesim register</code>.</p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap" id="updated">Updates every few minutes.</div>
+</footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const OCEAN = "emerald"; // pirate names link to their page on this ocean
+  const params = new URLSearchParams(location.search);
+  let mode = params.get("mode") === "team" ? "team" : "duel";
+  let server = params.get("server") || "";
+  let data = null;
+
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") node.className = v;
+      else node.setAttribute(k, v);
+    }
+    for (const c of children) if (c != null && c !== "") node.append(c);
+    return node;
+  }
+  const pirateLink = (name) => el("a", {
+    href: `https://${OCEAN}.puzzlepirates.com/yoweb/pirate.wm?target=${encodeURIComponent(name)}`,
+    target: "_blank", rel: "noopener", title: `${name}’s pirate page`,
+  }, name);
+  const standingClass = (t) => (["Ultimate", "Legendary"].includes(t) ? "standing peak"
+    : ["Grand-Master", "Renowned", "Master"].includes(t) ? "standing high" : "standing");
+  const ago = (ms) => {
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
+    if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+    const d = Math.round(s / 86400);
+    return d === 1 ? "yesterday" : `${d} days ago`;
+  };
+  const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+
+  // ----- Controls -----
+  const modeButtons = [...document.querySelectorAll(".modes button")];
+  const paintModes = () => modeButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+  modeButtons.forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode; paintModes(); load(); }));
+  paintModes();
+  $("scope").addEventListener("change", () => { server = $("scope").value; load(); });
+  $("find").addEventListener("input", () => renderRows());
+
+  function syncAddress() {
+    const q = new URLSearchParams();
+    if (mode === "team") q.set("mode", "team");
+    if (server) q.set("server", server);
+    const qs = q.toString();
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }
+
+  // ----- Rendering -----
+  function render() {
+    const scopeSel = $("scope");
+    scopeSel.replaceChildren(el("option", { value: "" }, "Whole alliance"),
+      ...data.servers.map((s) => el("option", { value: s.id }, `${s.name} (${s.players})`)));
+    scopeSel.value = data.server ? data.server.id : "";
+    server = scopeSel.value;
+    syncAddress();
+
+    const where = data.server ? data.server.name : "the alliance";
+    $("lede").textContent = data.server
+      ? `${data.server.name}’s battle navigation rankings`
+      : "The alliance’s battle navigation rankings";
+    document.title = data.server ? `${data.server.name} · Cadesim Ladder` : "Cadesim Ladder";
+
+    const top = data.rows[0];
+    $("flagship").hidden = !top;
+    if (top) {
+      $("flagship").replaceChildren(
+        el("span", { class: "crown" }, `⚓ Top of ${where}, ${mode === "duel" ? "duels" : "team battles"}`),
+        el("span", {}, Object.assign(pirateLink(top.pirate), { className: "who" })),
+        el("span", { class: "what" }, `${top.rating} · ${top.tier} · ${top.wins}–${top.losses}`)
+      );
+    }
+
+    $("status").hidden = Boolean(data.rows.length);
+    $("status").textContent = data.rows.length ? "" :
+      `Nobody is on ${where === "the alliance" ? "the alliance" : `${where}’s`} ${mode === "duel" ? "duel" : "team battle"} ladder yet. Report a result in Discord with /cadesim ${mode}.`;
+    $("table-wrap").hidden = !data.rows.length;
+    $("caption").textContent = `${data.rows.length} pirate${data.rows.length === 1 ? "" : "s"} ranked in ${mode === "duel" ? "duels" : "team battles"}${data.server ? ` from ${data.server.name}` : " across the alliance"}`;
+    renderRows();
+    renderBattles();
+    renderGuide();
+    $("updated").textContent = `Updated ${new Date(data.updated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Updates every few minutes.`;
+  }
+
+  function renderRows() {
+    if (!data) return;
+    const q = $("find").value.trim().toLowerCase();
+    const body = $("rows");
+    body.replaceChildren();
+    let shown = 0;
+    data.rows.forEach((r, n) => {
+      if (q && !r.pirate.toLowerCase().includes(q)) return;
+      shown++;
+      const medal = ["🥇", "🥈", "🥉"][n];
+      const games = r.wins + r.losses;
+      const rate = games ? Math.round((r.wins / games) * 100) : 0;
+      const streak = r.streak > 1 ? `${r.streak} wins` : r.streak < -1 ? `${-r.streak} losses` : "–";
+      const subParts = [
+        !data.server && r.home ? r.home : null,
+        r.provisional ? "provisional" : null,
+      ].filter(Boolean);
+      body.append(el("tr", { class: n < 3 ? "top" : "" },
+        el("td", { class: "pos" }, medal ? el("span", { class: "medal", "aria-label": `${n + 1}` }, medal) : String(n + 1)),
+        el("td", { class: "pirate" }, pirateLink(r.pirate),
+          el("span", { class: "sub" },
+            el("span", { class: "standing-inline" }, `${r.tier}${subParts.length ? " · " : ""}`),
+            subParts.length ? el("span", { class: r.provisional && subParts.length === 1 ? "prov" : "" }, subParts.join(" · ")) : null)),
+        el("td", { class: "col-standing" }, el("span", { class: standingClass(r.tier) }, r.tier)),
+        el("td", { class: "num rating" }, String(r.rating)),
+        el("td", { class: "num" }, el("span", { class: "w" }, String(r.wins)), "–", el("span", { class: "l" }, String(r.losses))),
+        el("td", { class: "num col-rate" }, `${rate}%`),
+        el("td", { class: "num col-streak" }, el("span", { class: r.streak > 1 ? "w" : r.streak < -1 ? "l" : "" }, streak))
+      ));
+    });
+    $("no-match").hidden = shown > 0;
+  }
+
+  function renderBattles() {
+    const list = $("battles");
+    list.replaceChildren();
+    $("no-battles").hidden = data.recent.length > 0;
+    for (const b of data.recent) {
+      const names = (side) => side.map((p) => p.pirate).join(", ");
+      const changes = [...b.winners, ...b.losers]
+        .filter((p) => p.change !== null)
+        .map((p) => el("span", { class: `chg ${p.change >= 0 ? "w" : "l"}` }, `${p.pirate} ${signed(p.change)}`));
+      const meta = el("p", { class: "meta" }, ago(b.at));
+      if (!b.rated) meta.append(" · not rated (daily limit)");
+      changes.forEach((c) => meta.append(" · ", c));
+      list.append(el("li", {},
+        el("p", { class: "line", style: "margin:0" }, el("b", {}, names(b.winners)), " beat ", names(b.losers)),
+        meta));
+    }
+  }
+
+  function renderGuide() {
+    const list = $("guide");
+    list.replaceChildren();
+    data.tiers.forEach((t, n) => {
+      const above = n > 0 ? data.tiers[n - 1].min : null;
+      const range = t.min === null ? `below ${data.tiers[n - 1].min}` : above === null ? `${t.min}+` : `${t.min}–${above - 1}`;
+      list.append(el("li", { class: n === 0 ? "peak" : "" }, el("span", {}, t.name), el("span", { class: "range" }, range)));
+    });
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(`/api/ladder?mode=${mode}${server ? `&server=${encodeURIComponent(server)}` : ""}`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || `The server answered ${res.status}.`);
+      data = json;
+      render();
+    } catch (err) {
+      if (!data) {
+        $("status").hidden = false;
+        $("status").textContent = `The ladder couldn’t be loaded. ${err.message}`;
+      }
+    }
+  }
+
+  load();
+  setInterval(load, 2 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
