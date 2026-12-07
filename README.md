@@ -2,7 +2,7 @@
 
 A Discord bot for **one Cadesim ladder shared by the whole alliance**. Add it to any number of flag servers: everyone plays on the same alliance leaderboard, and each server also has its own leaderboard for its pirates.
 
-It runs as a Cloudflare Worker with a D1 database (both free), so there's no server to keep online.
+It runs as a Cloudflare Worker with a D1 database (both free), so there's no server to keep online. The same Worker also hosts the **leaderboard website**.
 
 ---
 
@@ -28,6 +28,17 @@ It runs as a Cloudflare Worker with a D1 database (both free), so there's no ser
 | 800 | Able |
 | below 800 | Piddling |
 
+## The leaderboard website
+
+The Worker's address (e.g. `https://cadesim-ladder.YOUR-NAME.workers.dev`) shows the ladder, read live from the same database as the bot:
+
+- the whole alliance, or one server's own ladder (dropdown);
+- duels or team battles;
+- every pirate's rank, rating, wins and losses, win rate and streak, with medals for the top 3 and each pirate's home server;
+- a search box, recent battles with rating changes, and the rank guide.
+
+Pirate names link to their Yoweb page (the ocean is set by `OCEAN` near the bottom of `public/index.html`). Links can be shared: `?server=<server ID>` opens one server's ladder and `&mode=team` opens team battles. The `/cadesim ladder` reply in Discord links to the matching page. The page works in light and dark mode and on phones.
+
 ## Commands
 
 | Command | Who | What it does |
@@ -47,12 +58,14 @@ It runs as a Cloudflare Worker with a D1 database (both free), so there's no ser
 ## Files
 
 ```
-src/index.js      entry point: receives Discord requests, runs the 5-minute schedule
+public/index.html the leaderboard website
+src/index.js      entry point: receives Discord requests, serves the website's data, runs the 5-minute schedule
 src/ladder.js     everything the ladder does (commands, buttons, ratings, leaderboards)
 src/commands.js   the slash command definitions
 src/db.js         the database tables (created automatically)
 src/discord.js    helpers for talking to Discord
-wrangler.toml     Worker settings: database, schedule, public key
+src/site.js       the leaderboard data the website shows (/api/ladder)
+wrangler.toml     Worker settings: website folder, database, schedule, public key
 package.json      project info for Cloudflare's build
 ```
 
@@ -66,7 +79,7 @@ package.json      project info for Cloudflare's build
 
 Rating rules (starting rating, how fast ratings move, the daily limit, the 24-hour auto-count) are constants at the top of `src/ladder.js`. If you change a **command** in `src/commands.js`, raise `COMMANDS_VERSION` by one so the bot sends the new version to Discord. It checks every 5 minutes.
 
-The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesim-ladder › Explore Data). The tables are `players`, `ratings`, `matches`, `match_players`, `guilds` and `meta`.
+The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesim-ladder › Explore Data). The tables are `players`, `ratings`, `matches`, `match_players`, `guilds` (including each server's name for the website) and `meta`.
 
 ---
 
@@ -90,3 +103,5 @@ The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesi
 - **Discord won't save the Interactions Endpoint URL:** the Worker must be deployed first, and `DISCORD_PUBLIC_KEY` in `wrangler.toml` must match the portal.
 - **"Something went wrong" replies:** check the logs. A missing or wrong `database_id` is the usual cause.
 - **Auto-counted results aren't posted:** the bot can't see or post in that server's ladder channel. Check its channel permissions.
+- **The website shows "A flag server" instead of a name:** the bot couldn't read that server's name yet. It retries every 5 minutes; running `/cadesim-setup` again in that server also fixes it.
+- **The website is blank or says the ladder couldn't be loaded:** check the logs, and that `wrangler.toml` still has the `[assets]` section.
