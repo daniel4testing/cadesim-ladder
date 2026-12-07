@@ -143,6 +143,46 @@
   .note { margin-top: 1rem; font-size: 0.92rem; color: var(--muted); }
   .note code { font-size: 0.9em; background: var(--paper); border: 1px solid var(--line); border-radius: 3px; padding: 0 0.25rem; }
 
+  /* ---------- Pirate page ---------- */
+  .crumb { display: inline-block; margin-bottom: 0.9rem; color: #C9DAD8; font-size: 0.95rem; text-decoration: none; }
+  .crumb:hover { text-decoration: underline; }
+  .lede a { color: #F2F6F4; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin-top: 1.75rem; }
+  .rating-card { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.1rem; }
+  .rating-card h2 { margin: 0 0 0.35rem; font: 500 0.95rem/1.2 var(--sans); color: var(--muted); }
+  .big { font: 700 2.6rem/1 var(--serif); margin-right: 0.5rem; }
+  .rating-card p { margin: 0.45rem 0 0; color: var(--muted); }
+  .rating-card .rec { color: var(--ink); }
+  .chart-box { margin-top: 2rem; }
+  .chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+  .chart-head h2 { margin: 0; }
+  .toggle { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .toggle button { font: 500 0.9rem/1 var(--sans); color: var(--ink); background: transparent; border: 0; padding: 0.45rem 0.75rem; cursor: pointer; min-height: 2.25rem; }
+  .toggle button + button { border-left: 1px solid var(--line); }
+  .toggle button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .chart { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .chart .band { stroke: var(--line); stroke-dasharray: 3 4; }
+  .chart .band-label { fill: var(--muted); font: 500 11px var(--sans); }
+  .chart .path { fill: none; stroke: var(--brass); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .chart .dot { fill: var(--brass); }
+  .chart .dot.loss { fill: var(--signal); }
+  .chart .dot.win { fill: var(--gain); }
+  .chart-note { margin: 0.4rem 0 0; font-size: 0.88rem; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2.25rem; }
+  .plain { list-style: none; margin: 0; padding: 0; }
+  .plain li { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+  .plain li:last-child { border-bottom: 0; }
+  .history { margin: 2.25rem 0 3rem; }
+  .history li { display: grid; grid-template-columns: 2.25rem 1fr auto; gap: 0.25rem 0.75rem; align-items: baseline; }
+  .history .res { font: 700 1rem/1 var(--serif); }
+  .history .res.w { color: var(--gain); }
+  .history .res.l { color: var(--signal); }
+  .history .when { grid-column: 2; font-size: 0.85rem; color: var(--muted); }
+  .history .delta { grid-row: 1; grid-column: 3; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .rival-score { font: 700 1.8rem/1 var(--serif); }
+  @media (max-width: 44rem) { .two { grid-template-columns: 1fr; } }
+
   .status { margin-top: 1.25rem; color: var(--muted); }
   footer { border-top: 1px solid var(--line); padding: 1.25rem 0 2rem; font-size: 0.9rem; color: var(--muted); }
 
@@ -166,6 +206,7 @@
 <body>
 <header class="board">
   <div class="wrap">
+    <a class="crumb" id="crumb" href="./" hidden>← Cadesim Ladder</a>
     <div class="title">
       <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
         <g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
@@ -180,7 +221,7 @@
       </div>
     </div>
 
-    <div class="controls">
+    <div class="controls" id="controls">
       <div class="field">
         <span class="label" id="mode-label">Battles</span>
         <div class="modes" role="group" aria-labelledby="mode-label">
@@ -201,6 +242,7 @@
 </header>
 
 <main class="wrap">
+ <div id="ladder-view">
   <p class="flagship" id="flagship" hidden></p>
   <p class="status" id="status">Reading the ladder…</p>
 
@@ -235,6 +277,39 @@
       <p class="note">Everyone starts at 1050. Beating a stronger opponent earns more points. Pirates are marked <i>provisional</i> until they’ve played 5 games. Join from Discord with <code>/cadesim register</code>.</p>
     </section>
   </div>
+ </div>
+
+ <div id="pirate-view" hidden>
+  <div class="cards" id="cards"></div>
+
+  <section class="chart-box" id="chart-box" aria-labelledby="chart-title">
+    <div class="chart-head">
+      <h2 id="chart-title">Rating over time</h2>
+      <div class="toggle" id="chart-modes" role="group" aria-label="Which rating">
+        <button type="button" data-mode="duel">Duels</button>
+        <button type="button" data-mode="team">Team battles</button>
+      </div>
+    </div>
+    <div class="chart" id="chart"></div>
+    <p class="chart-note" id="chart-note"></p>
+  </section>
+
+  <div class="two">
+    <section aria-labelledby="best-title">
+      <h2 id="best-title">Best wins</h2>
+      <ul class="plain" id="best"></ul>
+    </section>
+    <section aria-labelledby="rival-title">
+      <h2 id="rival-title">Biggest rival</h2>
+      <div id="rival"></div>
+    </section>
+  </div>
+
+  <section class="history" aria-labelledby="history-title">
+    <h2 id="history-title">Battles</h2>
+    <ul class="plain" id="history"></ul>
+  </section>
+ </div>
 </main>
 
 <footer>
@@ -259,10 +334,14 @@
     for (const c of children) if (c != null && c !== "") node.append(c);
     return node;
   }
-  const pirateLink = (name) => el("a", {
+  // Names open the pirate's page on this site; their Yoweb page is linked from there
+  const pirateLink = (name) => el("a", { href: `?pirate=${encodeURIComponent(name)}` }, name);
+  const yowebLink = (name) => el("a", {
     href: `https://${OCEAN}.puzzlepirates.com/yoweb/pirate.wm?target=${encodeURIComponent(name)}`,
-    target: "_blank", rel: "noopener", title: `${name}’s pirate page`,
-  }, name);
+    target: "_blank", rel: "noopener",
+  }, "Yoweb page");
+  const nameOf = (p) => (p.linked === false ? document.createTextNode(p.pirate) : pirateLink(p.pirate));
+  const joinNodes = (nodes) => nodes.flatMap((n, k) => (k ? [", ", n] : [n]));
   const standingClass = (t) => (["Ultimate", "Legendary"].includes(t) ? "standing peak"
     : ["Grand-Master", "Renowned", "Master"].includes(t) ? "standing high" : "standing");
   const ago = (ms) => {
@@ -364,7 +443,7 @@
     list.replaceChildren();
     $("no-battles").hidden = data.recent.length > 0;
     for (const b of data.recent) {
-      const names = (side) => side.map((p) => p.pirate).join(", ");
+      const names = (side) => joinNodes(side.map(nameOf));
       const changes = [...b.winners, ...b.losers]
         .filter((p) => p.change !== null)
         .map((p) => el("span", { class: `chg ${p.change >= 0 ? "w" : "l"}` }, `${p.pirate} ${signed(p.change)}`));
@@ -372,7 +451,7 @@
       if (!b.rated) meta.append(" · not rated (daily limit)");
       changes.forEach((c) => meta.append(" · ", c));
       list.append(el("li", {},
-        el("p", { class: "line", style: "margin:0" }, el("b", {}, names(b.winners)), " beat ", names(b.losers)),
+        el("p", { class: "line", style: "margin:0" }, el("b", {}, ...names(b.winners)), " beat ", ...names(b.losers)),
         meta));
     }
   }
@@ -385,6 +464,140 @@
       const range = t.min === null ? `below ${data.tiers[n - 1].min}` : above === null ? `${t.min}+` : `${t.min}–${above - 1}`;
       list.append(el("li", { class: n === 0 ? "peak" : "" }, el("span", {}, t.name), el("span", { class: "range" }, range)));
     });
+  }
+
+  // ----- Pirate page -----
+  const pirate = params.get("pirate");
+  let profile = null;
+  let chartMode = "duel";
+  const chartButtons = [...document.querySelectorAll("#chart-modes button")];
+  chartButtons.forEach((b) => b.addEventListener("click", () => { chartMode = b.dataset.mode; drawChart(); }));
+
+  function showPirateView() {
+    $("ladder-view").hidden = true;
+    $("controls").hidden = true;
+    $("crumb").hidden = false;
+    $("pirate-view").hidden = false;
+  }
+
+  async function loadPirate() {
+    showPirateView();
+    $("title").textContent = pirate;
+    $("lede").textContent = "Loading…";
+    try {
+      const res = await fetch(`/api/pirate?name=${encodeURIComponent(pirate)}`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || `The server answered ${res.status}.`);
+      profile = json;
+      renderPirate();
+    } catch (err) {
+      $("lede").textContent = err.message;
+      $("pirate-view").hidden = true;
+    }
+  }
+
+  function renderPirate() {
+    const d = profile;
+    document.title = `${d.pirate} · Cadesim Ladder`;
+    $("title").textContent = d.pirate;
+    $("lede").replaceChildren(d.home ? `Sails for ${d.home} · ` : "", yowebLink(d.pirate));
+    if (d.homeId) $("crumb").href = `?server=${encodeURIComponent(d.homeId)}`;
+    $("crumb").textContent = d.home ? `← ${d.home} ladder` : "← Cadesim Ladder";
+
+    const cards = $("cards");
+    cards.replaceChildren();
+    for (const mode of ["duel", "team"]) {
+      const r = d.ratings[mode];
+      const title = mode === "duel" ? "Duels" : "Team battles";
+      if (!r) {
+        cards.append(el("div", { class: "rating-card" }, el("h2", {}, title), el("p", {}, "No battles yet.")));
+        continue;
+      }
+      const streak = r.streak > 1 ? ` · ${r.streak} wins in a row` : r.streak < -1 ? ` · ${-r.streak} losses in a row` : "";
+      cards.append(el("div", { class: "rating-card" },
+        el("h2", {}, title),
+        el("div", {}, el("span", { class: "big" }, String(r.rating)), el("span", { class: standingClass(r.tier) }, r.tier)),
+        el("p", {}, `#${r.allianceRank} in the alliance${d.home ? ` · #${r.serverRank} in ${d.home}` : ""}${r.provisional ? " · provisional" : ""}`),
+        el("p", { class: "rec" }, el("span", { class: "w" }, `${r.wins} won`), ", ", el("span", { class: "l" }, `${r.losses} lost`), streak)
+      ));
+    }
+
+    // Show the chart for whichever mode they've played (duels first)
+    const modes = ["duel", "team"].filter((m) => d.history[m]);
+    $("chart-box").hidden = !modes.length;
+    if (modes.length && !modes.includes(chartMode)) chartMode = modes[0];
+    $("chart-modes").hidden = modes.length < 2;
+    drawChart();
+
+    const best = $("best");
+    best.replaceChildren();
+    if (!d.bestWins.length) best.append(el("li", { class: "note" }, "No wins yet."));
+    for (const w of d.bestWins) {
+      best.append(el("li", {}, "Beat ", ...joinNodes(w.opponents.map(nameOf)),
+        el("span", { class: "sub" }, `${w.mode === "duel" ? "Duel" : "Team battle"} · they were at ${w.opponentRating} · ${ago(w.at)}`)));
+    }
+
+    const rival = $("rival");
+    rival.replaceChildren();
+    if (!d.rival) rival.append(el("p", { class: "note" }, "No duels yet."));
+    else rival.append(
+      el("p", { style: "margin:0" }, nameOf(d.rival)),
+      el("p", { style: "margin:0.3rem 0 0" }, el("span", { class: "rival-score" }, `${d.rival.wins}–${d.rival.losses}`)),
+      el("p", { class: "note", style: "margin-top:0.2rem" }, `${d.pirate}’s duel record against them`));
+
+    const hist = $("history");
+    hist.replaceChildren();
+    if (!d.matches.length) hist.append(el("li", { class: "note" }, "No battles yet."));
+    for (const m of d.matches) {
+      const vs = el("span", {}, m.won ? "Beat " : "Lost to ", ...joinNodes(m.opponents.map(nameOf)));
+      if (m.teammates.length) vs.append(" with ", ...joinNodes(m.teammates.map(nameOf)));
+      hist.append(el("li", {},
+        el("span", { class: `res ${m.won ? "w" : "l"}` }, m.won ? "W" : "L"),
+        vs,
+        el("span", { class: `delta ${m.change > 0 ? "w" : m.change < 0 ? "l" : ""}` }, m.change === null ? "not rated" : signed(m.change)),
+        el("span", { class: "when" }, `${m.mode === "duel" ? "Duel" : "Team battle"} · ${ago(m.at)}`)));
+    }
+  }
+
+  // Rating line, one point per battle, with the rank boundaries drawn across
+  function drawChart() {
+    chartButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === chartMode)));
+    const pts = profile.history[chartMode] || [];
+    const box = $("chart");
+    box.replaceChildren();
+    if (pts.length < 2) { $("chart-note").textContent = ""; return; }
+    const W = 640, H = 220, padL = 44, padR = 86, padT = 14, padB = 14;
+    const ratings = pts.map((p) => p.rating);
+    let lo = Math.min(...ratings) - 25, hi = Math.max(...ratings) + 25;
+    if (hi - lo < 120) { const mid = (hi + lo) / 2; lo = mid - 60; hi = mid + 60; }
+    const x = (k) => padL + (k / (pts.length - 1)) * (W - padL - padR);
+    const y = (r) => padT + (1 - (r - lo) / (hi - lo)) * (H - padT - padB);
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `${profile.pirate}’s ${chartMode === "duel" ? "duel" : "team battle"} rating went from ${ratings[0]} to ${ratings[ratings.length - 1]} over ${pts.length - 1} battles.`);
+    const add = (tag, attrs, text) => {
+      const n = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      if (text) n.textContent = text;
+      svg.append(n);
+      return n;
+    };
+    for (const t of profile.tiers) {
+      if (t.min === null || t.min <= lo || t.min >= hi) continue;
+      add("line", { class: "band", x1: padL, x2: W - padR + 8, y1: y(t.min), y2: y(t.min) });
+      add("text", { class: "band-label", x: W - padR + 12, y: y(t.min) - 3 }, t.name);
+      add("text", { class: "band-label", x: padL - 6, y: y(t.min) + 4, "text-anchor": "end" }, String(t.min));
+    }
+    add("polyline", { class: "path", points: pts.map((p, k) => `${x(k)},${y(p.rating)}`).join(" ") });
+    pts.forEach((p, k) => {
+      if (k === 0) return;
+      const up = p.rating >= pts[k - 1].rating;
+      add("circle", { class: `dot ${k === pts.length - 1 ? "" : up ? "win" : "loss"}`, cx: x(k), cy: y(p.rating), r: k === pts.length - 1 ? 5 : 3 });
+    });
+    box.append(svg);
+    $("chart-note").textContent = `From ${ratings[0]} to ${ratings[ratings.length - 1]} over ${pts.length - 1} battle${pts.length === 2 ? "" : "s"}.`;
   }
 
   async function load() {
@@ -402,8 +615,12 @@
     }
   }
 
-  load();
-  setInterval(load, 2 * 60 * 1000);
+  if (pirate) {
+    loadPirate();
+  } else {
+    load();
+    setInterval(load, 2 * 60 * 1000);
+  }
 })();
 </script>
 </body>
