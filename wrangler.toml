@@ -24,3 +24,6 @@ DISCORD_PUBLIC_KEY = "89d6e86338d078a5998e4e53eb1638029bf646497374deb870977fcc96
 
 # The bot token is a secret: add it in Cloudflare (Settings > Variables and Secrets)
 # as DISCORD_BOT_TOKEN. Never put it in this file.
+
+[observability]
+enabled = true
