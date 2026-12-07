@@ -8,7 +8,8 @@ const SCHEMA = [
     pirate TEXT NOT NULL,
     pirate_key TEXT NOT NULL UNIQUE,
     home_guild TEXT NOT NULL,
-    registered_at INTEGER NOT NULL)`,
+    registered_at INTEGER NOT NULL,
+    retired INTEGER NOT NULL DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS players_by_home ON players (home_guild)`,
   // Ratings, one row per pirate per mode ("duel" or "team")
   `CREATE TABLE IF NOT EXISTS ratings (
@@ -26,7 +27,9 @@ const SCHEMA = [
     channel_id TEXT NOT NULL,
     name TEXT,
     setup_by TEXT,
-    setup_at INTEGER)`,
+    setup_at INTEGER,
+    weekly INTEGER NOT NULL DEFAULT 1,
+    last_weekly TEXT)`,
   // Every reported match. status: pending, disputed, confirmed or cancelled
   `CREATE TABLE IF NOT EXISTS matches (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,7 +52,20 @@ const SCHEMA = [
     before_rating INTEGER,
     after_rating INTEGER,
     PRIMARY KEY (match_id, user_id))`,
+  // Open challenges and "looking for a duel" posts. kind: challenge or queue.
+  // status: open, accepted, reported, declined, withdrawn or expired
+  `CREATE TABLE IF NOT EXISTS challenges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    guild_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    challenger TEXT NOT NULL,
+    opponent TEXT,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    match_id INTEGER)`,
   `CREATE INDEX IF NOT EXISTS matches_by_status ON matches (status, reported_at)`,
+  `CREATE INDEX IF NOT EXISTS matches_by_settled ON matches (status, settled_at)`,
   `CREATE INDEX IF NOT EXISTS match_players_by_user ON match_players (user_id)`,
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
 ];
@@ -58,11 +74,18 @@ let ready = false;
 export async function ensureSchema(env) {
   if (ready) return;
   await env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql)));
-  // Databases created before the website existed don't have the server name column yet
-  try {
-    await env.DB.prepare("ALTER TABLE guilds ADD COLUMN name TEXT").run();
-  } catch {
-    // already there
+  // Columns added after the first version: add them to older databases
+  for (const sql of [
+    "ALTER TABLE guilds ADD COLUMN name TEXT",
+    "ALTER TABLE guilds ADD COLUMN weekly INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE guilds ADD COLUMN last_weekly TEXT",
+    "ALTER TABLE players ADD COLUMN retired INTEGER NOT NULL DEFAULT 0",
+  ]) {
+    try {
+      await env.DB.prepare(sql).run();
+    } catch {
+      // already there
+    }
   }
   ready = true;
 }

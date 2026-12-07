@@ -3,8 +3,11 @@
 
 import { verifyRequest, json } from "./discord.js";
 import { ensureSchema } from "./db.js";
-import { handle, autoConfirm, registerCommands, fillServerNames } from "./ladder.js";
-import { ladderData } from "./site.js";
+import { handle, autoConfirm, registerCommands, fillServerNames, weeklyPosts } from "./ladder.js";
+import { ladderData, pirateData } from "./site.js";
+import { run } from "./db.js";
+
+let originSaved = false;
 
 export default {
   async fetch(request, env) {
@@ -19,6 +22,11 @@ export default {
       const interaction = JSON.parse(body);
       if (interaction.type === 1) return json({ type: 1 }); // Discord checking that the address works
       await ensureSchema(env);
+      if (!originSaved) {
+        // Remembered so the weekly post can link to the site
+        await run(env, "INSERT INTO meta (key, value) VALUES ('origin', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", url.origin);
+        originSaved = true;
+      }
       return json(await handle(interaction, env, url.origin));
     }
 
@@ -39,11 +47,29 @@ export default {
       }
     }
 
+    // One pirate's page: /api/pirate?name=Mira
+    if (url.pathname === "/api/pirate") {
+      const name = (url.searchParams.get("name") || "").trim();
+      if (!name || name.length > 20) return json({ error: "Which pirate?" }, 400);
+      try {
+        await ensureSchema(env);
+        const data = await pirateData(env, name);
+        if (!data) return json({ error: `There's no pirate called ${name} on the ladder.` }, 404);
+        return new Response(JSON.stringify(data), {
+          headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" },
+        });
+      } catch (err) {
+        console.error("Pirate data failed:", err);
+        return json({ error: "That pirate couldn't be loaded just now." }, 502);
+      }
+    }
+
     // Everything else is the leaderboard site in /public
     return env.ASSETS.fetch(request);
   },
 
-  // Every 5 minutes (wrangler.toml): register the commands if they changed, count unconfirmed results
+  // Every 5 minutes (wrangler.toml): register the commands if they changed, count unconfirmed
+  // results, fill in server names, and on Mondays post each server's weekly ladder
   async scheduled(controller, env, ctx) {
     ctx.waitUntil((async () => {
       await ensureSchema(env);
@@ -61,6 +87,11 @@ export default {
         await fillServerNames(env);
       } catch (err) {
         console.error("Server names failed:", err);
+      }
+      try {
+        await weeklyPosts(env);
+      } catch (err) {
+        console.error("Weekly posts failed:", err);
       }
     })());
   },

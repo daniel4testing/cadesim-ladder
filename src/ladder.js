@@ -15,6 +15,10 @@ const K_FAST = 40;
 const K_NORMAL = 24;
 const DAILY_RATED_LIMIT = 3; // rated games per day between the same players (more still count as wins/losses)
 const AUTO_CONFIRM_HOURS = 24; // unconfirmed results count after this long
+const CHALLENGE_HOURS = 24; // a challenge can be accepted for this long
+const QUEUE_MINUTES = 60; // a "looking for a duel" post stays open this long
+const WEEKLY_DAY = 1; // Monday (0 = Sunday)
+const WEEKLY_HOUR_UTC = 17; // the weekly post goes out from this hour (UTC)
 const LADDER_SIZE = 10;
 
 // Rank names from Puzzle Pirates' own standings
@@ -24,17 +28,20 @@ export const TIERS = [
 ];
 export const tier = (r) => TIERS.find(([min]) => r >= min)[1];
 const MODE_NAME = { duel: "Duel", team: "Team battle" };
+const NAME_RULE = /^[A-Za-z][A-Za-z'\- ]{1,19}$/;
 
-// ---------- Entry point for slash commands and buttons ----------
+// ---------- Entry point for slash commands, buttons and autocomplete ----------
 
 // origin is the bot's own web address, used to link to the leaderboard site
 export async function handle(i, env, origin) {
   if (!i.guild_id) return privately("Use the Cadesim ladder in a server, not in DMs.");
   try {
+    if (i.type === 4) return { type: 8, data: { choices: await suggest(i, env) } };
     if (i.type === 3) return await button(i, env);
     if (i.type !== 2) return privately("I don't know that.");
 
     if (i.data.name === "cadesim-setup") return await setup(i, env);
+    if (i.data.name === "cadesim-admin") return await admin(i, env);
     if (i.data.name !== "cadesim") return privately("I don't know that command.");
 
     const guild = await one(env, "SELECT channel_id FROM guilds WHERE guild_id = ?", i.guild_id);
@@ -43,18 +50,20 @@ export async function handle(i, env, origin) {
 
     const sub = i.data.options?.[0];
     const opts = Object.fromEntries((sub?.options || []).map((o) => [o.name, o.value]));
-
     switch (sub?.name) {
       case "register": return await register(i, env, opts.pirate);
+      case "challenge": return await challenge(i, env, opts.opponent);
+      case "queue": return await queue(i, env);
       case "duel": return await report(i, env, "duel", opts);
       case "team": return await report(i, env, "team", opts);
       case "ladder": return await ladder(i, env, opts.scope || "alliance", opts.mode || "duel", origin);
-      case "stats": return await stats(i, env, opts.pirate || userOf(i));
+      case "stats": return await stats(i, env, opts.pirate || userOf(i), origin);
       case "resolve": return await resolve(i, env, opts);
     }
     return privately("I don't know that command.");
   } catch (err) {
     console.error("Ladder failed:", err);
+    if (i.type === 4) return { type: 8, data: { choices: [] } };
     return privately("Something went wrong with the ladder. Try again in a moment.");
   }
 }
@@ -63,7 +72,8 @@ export async function handle(i, env, origin) {
 
 async function setup(i, env) {
   if (!isManager(i)) return privately("Only server managers can set up the ladder.");
-  const channel = i.data.options?.find((o) => o.name === "channel")?.value;
+  const opts = Object.fromEntries((i.data.options || []).map((o) => [o.name, o.value]));
+  const weekly = opts.weekly_post === false ? 0 : 1;
   let name = null;
   try {
     name = (await api(env, `/guilds/${i.guild_id}`)).name; // shown on the website
@@ -71,44 +81,201 @@ async function setup(i, env) {
     console.error("Couldn't read the server name (will retry later):", err.message);
   }
   await run(env,
-    `INSERT INTO guilds (guild_id, channel_id, name, setup_by, setup_at) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO guilds (guild_id, channel_id, name, setup_by, setup_at, weekly) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (guild_id) DO UPDATE SET channel_id = excluded.channel_id, name = COALESCE(excluded.name, guilds.name),
-       setup_by = excluded.setup_by, setup_at = excluded.setup_at`,
-    i.guild_id, channel, name, userOf(i), Date.now());
-  return privately(`✅ The Cadesim ladder now lives in <#${channel}>.\n` +
+       setup_by = excluded.setup_by, setup_at = excluded.setup_at, weekly = excluded.weekly`,
+    i.guild_id, opts.channel, name, userOf(i), Date.now(), weekly);
+  return privately(`✅ The Cadesim ladder now lives in <#${opts.channel}>.\n` +
+    (weekly ? "This server's ladder will be posted there every Monday.\n" : "The weekly ladder post is off.\n") +
     `Make sure I can see and post in that channel. Players join with \`/cadesim register\`.`);
 }
 
 // ---------- /cadesim register ----------
 
 async function register(i, env, raw) {
-  const pirate = String(raw || "").trim().replace(/\s+/g, " ");
-  if (!/^[A-Za-z][A-Za-z'\- ]{1,19}$/.test(pirate)) {
-    return privately("Pirate names can only use letters, spaces, hyphens and apostrophes (2 to 20 characters).");
-  }
-  // Puzzle Pirates names start with a capital letter
-  const name = pirate.charAt(0).toUpperCase() + pirate.slice(1);
+  const name = cleanName(raw);
+  if (!name) return privately("Pirate names can only use letters, spaces, hyphens and apostrophes (2 to 20 characters).");
   const key = name.toLowerCase();
   const me = userOf(i);
 
   const taken = await one(env, "SELECT user_id FROM players WHERE pirate_key = ?", key);
   if (taken && taken.user_id !== me) {
-    return privately(`**${md(name)}** is already registered by someone else. If that's really your pirate, ask an officer to sort it out.`);
+    return privately(`**${md(name)}** is already registered by someone else. If that's really your pirate, ask an officer in their server to free the name.`);
   }
-  const before = await one(env, "SELECT pirate, home_guild FROM players WHERE user_id = ?", me);
+  const before = await one(env, "SELECT pirate, home_guild, retired FROM players WHERE user_id = ?", me);
   await run(env,
     `INSERT INTO players (user_id, pirate, pirate_key, home_guild, registered_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (user_id) DO UPDATE SET pirate = excluded.pirate, pirate_key = excluded.pirate_key, home_guild = excluded.home_guild`,
+     ON CONFLICT (user_id) DO UPDATE SET pirate = excluded.pirate, pirate_key = excluded.pirate_key,
+       home_guild = excluded.home_guild, retired = 0`,
     me, name, key, i.guild_id, Date.now());
 
   if (!before) {
     return message(`⚓ Welcome aboard, **${md(name)}**! You're on the alliance ladder and this server's ladder, starting at ${START_RATING} (${tier(START_RATING)}).`);
   }
+  if (before.retired) return message(`⚓ Welcome back, **${md(name)}**! You're on the ladder again, with your old ratings.`);
   const changes = [];
   if (before.pirate !== name) changes.push(`now goes by **${md(name)}** (was ${md(before.pirate)})`);
   if (before.home_guild !== i.guild_id) changes.push("moved to this server's ladder, keeping their ratings");
   if (!changes.length) return privately(`You're already registered here as **${md(name)}**.`);
   return message(`⚓ <@${me}> ${changes.join(" and ")}.`);
+}
+
+// ---------- /cadesim-admin (server managers) ----------
+
+async function admin(i, env) {
+  if (!isManager(i)) return privately("Only server managers can manage pirates.");
+  const sub = i.data.options?.[0];
+  const opts = Object.fromEntries((sub?.options || []).map((o) => [o.name, o.value]));
+  const target = await one(env, "SELECT * FROM players WHERE pirate_key = ? AND retired = 0", String(opts.pirate || "").trim().toLowerCase());
+  if (!target) return privately(`There's no pirate called **${md(opts.pirate)}** on the ladder.`);
+  if (target.home_guild !== i.guild_id) {
+    return privately(`**${md(target.pirate)}** belongs to another server's ladder, so that server's managers manage them.`);
+  }
+
+  if (sub?.name === "rename") {
+    const name = cleanName(opts.new_name);
+    if (!name) return privately("Pirate names can only use letters, spaces, hyphens and apostrophes (2 to 20 characters).");
+    const taken = await one(env, "SELECT user_id, home_guild FROM players WHERE pirate_key = ?", name.toLowerCase());
+    if (taken && taken.user_id !== target.user_id) {
+      return privately(`**${md(name)}** is already taken${taken.home_guild === i.guild_id ? ". Remove that pirate first if the name should be freed." : " by a pirate from another server."}`);
+    }
+    await run(env, "UPDATE players SET pirate = ?, pirate_key = ? WHERE user_id = ?", name, name.toLowerCase(), target.user_id);
+    return privately(`✏️ **${md(target.pirate)}** is now **${md(name)}** on the ladder.`);
+  }
+
+  if (sub?.name === "remove") {
+    // Their name is freed, but kept for the history of past matches
+    await run(env, "UPDATE players SET retired = 1, pirate_key = ? WHERE user_id = ?", `~removed:${target.user_id}`, target.user_id);
+    await run(env, "UPDATE challenges SET status = 'withdrawn' WHERE status = 'open' AND challenger = ?", target.user_id);
+    return privately(`🗑️ **${md(target.pirate)}** is off the ladders and the name is free. If they come back, \`/cadesim register\` puts them back with their old ratings.`);
+  }
+  return privately("I don't know that command.");
+}
+
+// Pirate names for /cadesim-admin, from this server's ladder
+async function suggest(i, env) {
+  if (i.data.name !== "cadesim-admin" || !isManager(i)) return [];
+  const sub = i.data.options?.[0];
+  const typed = String(sub?.options?.find((o) => o.focused)?.value || "").trim().toLowerCase();
+  const rows = await all(env,
+    `SELECT pirate FROM players WHERE home_guild = ? AND retired = 0 AND pirate_key LIKE ? ORDER BY pirate LIMIT 25`,
+    i.guild_id, `%${typed.replace(/[%_]/g, "")}%`);
+  return rows.map((r) => ({ name: r.pirate, value: r.pirate }));
+}
+
+// ---------- /cadesim challenge and /cadesim queue ----------
+
+async function challenge(i, env, opponent) {
+  const me = userOf(i);
+  if (opponent === me) return privately("You can't challenge yourself.");
+  if (i.data.resolved?.users?.[opponent]?.bot) return privately("Bots don't duel.");
+  const missing = await notRegistered(env, [me, opponent]);
+  if (missing.length) return privately(needRegister(missing));
+
+  const names = await pirates(env, [me, opponent]);
+  const id = (await run(env,
+    "INSERT INTO challenges (kind, guild_id, channel_id, challenger, opponent, status, created_at) VALUES ('challenge', ?, ?, ?, ?, 'open', ?)",
+    i.guild_id, i.channel_id, me, opponent, Date.now())).meta.last_row_id;
+
+  return message(
+    `⚔️ <@${me}> (**${md(names[me])}**) challenges <@${opponent}> (**${md(names[opponent])}**) to a duel!\n` +
+    `<@${opponent}>, accept or decline below. The challenge is open for ${CHALLENGE_HOURS} hours.`,
+    { ping: [opponent], components: [row(
+      btn("Accept", `ch:acc:${id}`, 3), btn("Decline", `ch:dec:${id}`, 4), btn("Withdraw", `ch:wd:${id}`, 2))] });
+}
+
+async function queue(i, env) {
+  const me = userOf(i);
+  const missing = await notRegistered(env, [me]);
+  if (missing.length) return privately(needRegister(missing));
+  // One open post per pirate: a new one replaces the old
+  await run(env, "UPDATE challenges SET status = 'withdrawn' WHERE kind = 'queue' AND status = 'open' AND challenger = ?", me);
+  const r = await one(env, "SELECT rating FROM ratings WHERE user_id = ? AND mode = 'duel'", me);
+  const rating = r?.rating ?? START_RATING;
+  const names = await pirates(env, [me]);
+  const id = (await run(env,
+    "INSERT INTO challenges (kind, guild_id, channel_id, challenger, status, created_at) VALUES ('queue', ?, ?, ?, 'open', ?)",
+    i.guild_id, i.channel_id, me, Date.now())).meta.last_row_id;
+
+  return message(
+    `🎯 **${md(names[me])}** (${rating}, ${tier(rating)}) is looking for a duel!\n` +
+    `First pirate on the ladder to click **Fight me** takes it. Open for ${QUEUE_MINUTES} minutes.`,
+    { components: [row(btn("Fight me", `ch:acc:${id}`, 1), btn("Withdraw", `ch:wd:${id}`, 2))] });
+}
+
+async function challengeButton(i, env, action, id, extra) {
+  const user = userOf(i);
+  const c = await one(env, "SELECT * FROM challenges WHERE id = ?", id);
+  if (!c) return privately("I can't find that challenge.");
+  const life = c.kind === "queue" ? QUEUE_MINUTES * 60000 : CHALLENGE_HOURS * 3600000;
+
+  if (c.status === "open" && Date.now() - c.created_at > life) {
+    await run(env, "UPDATE challenges SET status = 'expired' WHERE id = ? AND status = 'open'", id);
+    return update(c.kind === "queue" ? "⌛ This duel request has expired. Post a new one with `/cadesim queue`." : "⌛ This challenge has expired.");
+  }
+
+  if (action === "acc") {
+    if (c.status !== "open") return privately("This one has already been taken or closed.");
+    if (c.kind === "challenge" && user !== c.opponent) return privately(`Only <@${c.opponent}> can accept this challenge.`);
+    if (c.kind === "queue" && user === c.challenger) return privately("You can't take your own duel request.");
+    const missing = await notRegistered(env, [user]);
+    if (missing.length) return privately(needRegister(missing));
+    const taken = await run(env, "UPDATE challenges SET status = 'accepted', opponent = ? WHERE id = ? AND status = 'open'", user, id);
+    if (!taken.meta.changes) return privately("Someone else just took it.");
+    const names = await pirates(env, [c.challenger, user]);
+    // Let the challenger know (an edited message doesn't notify anyone)
+    try {
+      await api(env, `/channels/${c.channel_id}/messages`, "POST", {
+        content: `<@${c.challenger}>, **${md(names[user])}** ${c.kind === "queue" ? "took your duel request" : "accepted your challenge"}! ⚔️`,
+        allowed_mentions: { parse: [], users: [c.challenger] },
+      });
+    } catch (err) {
+      console.error("Couldn't notify the challenger:", err.message);
+    }
+    return resultButtons(c.id, c.challenger, user, names);
+  }
+
+  if (action === "dec") {
+    if (c.status !== "open") return privately("This challenge is already closed.");
+    if (user !== c.opponent) return privately(`Only <@${c.opponent}> can decline this challenge.`);
+    await run(env, "UPDATE challenges SET status = 'declined' WHERE id = ? AND status = 'open'", id);
+    return update(`🏳️ <@${c.opponent}> declined the challenge from <@${c.challenger}>.`);
+  }
+
+  if (action === "wd") {
+    if (c.status !== "open") return privately("This one is already closed.");
+    if (user !== c.challenger && !(isManager(i) && i.guild_id === c.guild_id)) return privately(`Only <@${c.challenger}> can withdraw this.`);
+    await run(env, "UPDATE challenges SET status = 'withdrawn' WHERE id = ? AND status = 'open'", id);
+    return update(c.kind === "queue" ? `<@${c.challenger}> is no longer looking for a duel.` : `<@${c.challenger}> withdrew the challenge.`);
+  }
+
+  if (action === "won") {
+    // After the fight: one of the two players clicks who won, the other confirms as usual
+    if (c.status !== "accepted") return privately("This duel's result has already been reported.");
+    if (user !== c.challenger && user !== c.opponent) return privately("Only the two duelists can report this result.");
+    const winner = extra;
+    if (winner !== c.challenger && winner !== c.opponent) return privately("I don't know that button.");
+    const loser = winner === c.challenger ? c.opponent : c.challenger;
+    const claimed = await run(env, "UPDATE challenges SET status = 'reported' WHERE id = ? AND status = 'accepted'", id);
+    if (!claimed.meta.changes) return privately("This duel's result has already been reported.");
+    const other = user === c.challenger ? c.opponent : c.challenger;
+    const m = await createMatch(env, { mode: "duel", guild: c.guild_id, channel: c.channel_id, reporter: user,
+      winners: [winner], losers: [loser], confirmers: [other] });
+    await run(env, "UPDATE challenges SET match_id = ? WHERE id = ?", m.id, id);
+    return { type: 7, data: { content: m.content, components: m.components, allowed_mentions: { parse: [] } } };
+  }
+  return privately("I don't know that button.");
+}
+
+function resultButtons(id, a, b, names) {
+  return {
+    type: 7,
+    data: {
+      content: `⚔️ **${md(names[a])}** vs **${md(names[b])}**: it's on!\nFight in Cadesim, then either of you click who won. The other one confirms.`,
+      components: [row(btn(`${clip(names[a])} won`, `ch:won:${id}:${a}`, 1), btn(`${clip(names[b])} won`, `ch:won:${id}:${b}`, 1))],
+      allowed_mentions: { parse: [] },
+    },
+  };
 }
 
 // ---------- /cadesim duel and /cadesim team ----------
@@ -132,38 +299,44 @@ async function report(i, env, mode, opts) {
     if (mine.length === 1 && theirs.length === 1) return privately("That's a duel. Use `/cadesim duel` for 1v1 fights.");
     if (mine.length !== theirs.length) return privately(`Teams need the same number of players for a rated battle (you have ${mine.length} vs ${theirs.length}).`);
   }
-
   // Everyone must be registered, so they're the same pirate in every server
-  const registered = await all(env, `SELECT user_id FROM players WHERE user_id IN (${marks(everyone)})`, ...everyone);
-  const known = new Set(registered.map((r) => r.user_id));
-  const missing = everyone.filter((id) => !known.has(id));
-  if (missing.length) {
-    return privately(`${missing.map((id) => `<@${id}>`).join(", ")} ${missing.length === 1 ? "needs" : "need"} to join the ladder first with \`/cadesim register\`.`);
-  }
-  const won = opts.result === "won";
-  const winners = won ? mine : theirs;
-  const losers = won ? theirs : mine;
-  const inserted = await run(env,
-    "INSERT INTO matches (mode, guild_id, channel_id, reporter, status, reported_at) VALUES (?, ?, ?, ?, 'pending', ?)",
-    mode, i.guild_id, i.channel_id, me, Date.now());
-  const id = inserted.meta.last_row_id;
-  await env.DB.batch(everyone.map((uid) => stmt(env,
-    "INSERT INTO match_players (match_id, user_id, side, confirmer) VALUES (?, ?, ?, ?)",
-    id, uid, winners.includes(uid) ? "W" : "L", theirs.includes(uid) ? 1 : 0)));
+  const missing = await notRegistered(env, everyone);
+  if (missing.length) return privately(needRegister(missing));
 
-  const names = await pirates(env, everyone);
-  return message([
-    `⚔️ **Match #${id}** · ${MODE_NAME[mode]}`,
-    `${list(names, winners)} beat ${list(names, losers)}`,
-    `${theirs.map((u) => `<@${u}>`).join(", ")}, please confirm. It counts automatically in ${AUTO_CONFIRM_HOURS} hours.`,
-  ].join("\n"), { ping: theirs, components: [buttons(id)] });
+  const won = opts.result === "won";
+  const m = await createMatch(env, { mode, guild: i.guild_id, channel: i.channel_id, reporter: me,
+    winners: won ? mine : theirs, losers: won ? theirs : mine, confirmers: theirs });
+  return message(m.content, { ping: theirs, components: m.components });
 }
 
-// ---------- Confirm / Dispute / Cancel buttons ----------
+async function createMatch(env, { mode, guild, channel, reporter, winners, losers, confirmers }) {
+  const id = (await run(env,
+    "INSERT INTO matches (mode, guild_id, channel_id, reporter, status, reported_at) VALUES (?, ?, ?, ?, 'pending', ?)",
+    mode, guild, channel, reporter, Date.now())).meta.last_row_id;
+  const everyone = [...winners, ...losers];
+  await env.DB.batch(everyone.map((uid) => stmt(env,
+    "INSERT INTO match_players (match_id, user_id, side, confirmer) VALUES (?, ?, ?, ?)",
+    id, uid, winners.includes(uid) ? "W" : "L", confirmers.includes(uid) ? 1 : 0)));
+  const names = await pirates(env, everyone);
+  return {
+    id,
+    content: [
+      `⚔️ **Match #${id}** · ${MODE_NAME[mode]}`,
+      `${list(names, winners)} beat ${list(names, losers)}`,
+      `${confirmers.map((u) => `<@${u}>`).join(", ")}, please confirm. It counts automatically in ${AUTO_CONFIRM_HOURS} hours.`,
+    ].join("\n"),
+    components: [row(btn("Confirm", `cs:ok:${id}`, 3), btn("Dispute", `cs:no:${id}`, 4), btn("Cancel", `cs:x:${id}`, 2))],
+  };
+}
+
+// ---------- Buttons ----------
 
 async function button(i, env) {
-  const [prefix, action, idText] = String(i.data.custom_id || "").split(":");
+  const [prefix, action, idText, extra] = String(i.data.custom_id || "").split(":");
+  if (prefix === "ch") return await challengeButton(i, env, action, Number(idText), extra);
   if (prefix !== "cs") return privately("I don't know that button.");
+
+  // Confirm / Dispute / Cancel on a reported result
   const id = Number(idText);
   const user = userOf(i);
   const match = await one(env, "SELECT * FROM matches WHERE id = ?", id);
@@ -219,8 +392,9 @@ async function resolve(i, env, opts) {
   return message(`⚖️ **Match #${match.id}** settled by <@${userOf(i)}>\n${text}`);
 }
 
-// ---------- Every 5 minutes: count results nobody confirmed ----------
+// ---------- Every 5 minutes ----------
 
+// Counts results nobody confirmed within 24 hours
 export async function autoConfirm(env) {
   const cutoff = Date.now() - AUTO_CONFIRM_HOURS * 3600000;
   const due = await all(env, "SELECT * FROM matches WHERE status = 'pending' AND reported_at <= ? ORDER BY id LIMIT 20", cutoff);
@@ -242,6 +416,68 @@ export async function autoConfirm(env) {
       console.error(`Couldn't post auto-confirmed results in ${channel}:`, err.message);
     }
   }
+}
+
+// Every Monday: each server's ladder, posted in its ladder channel
+export async function weeklyPosts(env) {
+  const now = new Date();
+  if (now.getUTCDay() !== WEEKLY_DAY || now.getUTCHours() < WEEKLY_HOUR_UTC) return;
+  const week = now.toISOString().slice(0, 10);
+  const origin = (await one(env, "SELECT value FROM meta WHERE key = 'origin'"))?.value || "";
+  const guilds = await all(env,
+    "SELECT * FROM guilds WHERE weekly = 1 AND (last_weekly IS NULL OR last_weekly <> ?) LIMIT 10", week);
+
+  for (const g of guilds) {
+    // Marked first, so a server never gets two posts in one week even if posting fails
+    await run(env, "UPDATE guilds SET last_weekly = ? WHERE guild_id = ?", week, g.guild_id);
+    try {
+      const content = await weeklyText(env, g, origin);
+      if (content) await api(env, `/channels/${g.channel_id}/messages`, "POST", { content, allowed_mentions: { parse: [] } });
+    } catch (err) {
+      console.error(`Couldn't post the weekly ladder in ${g.guild_id}:`, err.message);
+    }
+  }
+}
+
+async function weeklyText(env, g, origin) {
+  const since = Date.now() - 7 * 86400000;
+  const top = await all(env,
+    `SELECT p.pirate, r.rating, r.wins, r.losses FROM ratings r JOIN players p ON p.user_id = r.user_id
+     WHERE p.home_guild = ? AND p.retired = 0 AND r.mode = 'duel' AND r.games > 0 ORDER BY r.rating DESC LIMIT 5`, g.guild_id);
+  const teamTop = await one(env,
+    `SELECT p.pirate, r.rating FROM ratings r JOIN players p ON p.user_id = r.user_id
+     WHERE p.home_guild = ? AND p.retired = 0 AND r.mode = 'team' AND r.games > 0 ORDER BY r.rating DESC LIMIT 1`, g.guild_id);
+  if (!top.length && !teamTop) return null; // nobody ranked here yet
+
+  const climber = await one(env,
+    `SELECT p.pirate, SUM(mp.after_rating - mp.before_rating) AS gain FROM match_players mp
+     JOIN matches x ON x.id = mp.match_id JOIN players p ON p.user_id = mp.user_id
+     WHERE x.status = 'confirmed' AND x.rated = 1 AND x.settled_at >= ? AND p.home_guild = ? AND p.retired = 0
+     GROUP BY mp.user_id ORDER BY gain DESC LIMIT 1`, since, g.guild_id);
+  const streak = await one(env,
+    `SELECT p.pirate, r.streak, r.mode FROM ratings r JOIN players p ON p.user_id = r.user_id
+     WHERE p.home_guild = ? AND p.retired = 0 AND r.streak >= 3 ORDER BY r.streak DESC LIMIT 1`, g.guild_id);
+  const ours = await one(env,
+    `SELECT COUNT(DISTINCT x.id) AS n FROM matches x JOIN match_players mp ON mp.match_id = x.id
+     JOIN players p ON p.user_id = mp.user_id
+     WHERE x.status = 'confirmed' AND x.settled_at >= ? AND p.home_guild = ?`, since, g.guild_id);
+  const everyone = await one(env, "SELECT COUNT(*) AS n FROM matches WHERE status = 'confirmed' AND settled_at >= ?", since);
+
+  const medal = ["🥇", "🥈", "🥉", "4.", "5."];
+  const lines = [`📜 **Weekly Cadesim log** for ${g.name ? md(g.name) : "this server"}`, ""];
+  if (top.length) {
+    lines.push("**Top duelists**");
+    top.forEach((r, n) => lines.push(`${medal[n]} **${md(r.pirate)}** · ${r.rating} ${tier(r.rating)} · ${r.wins}–${r.losses}`));
+  }
+  if (teamTop) lines.push("", `🛡️ Team battle leader: **${md(teamTop.pirate)}** (${teamTop.rating}, ${tier(teamTop.rating)})`);
+  lines.push("");
+  if (climber && climber.gain > 0) lines.push(`📈 Biggest climber this week: **${md(climber.pirate)}** +${climber.gain}`);
+  if (streak) lines.push(`🔥 Longest streak: **${md(streak.pirate)}**, ${streak.streak} ${streak.mode === "duel" ? "duels" : "team battles"} won in a row`);
+  lines.push(ours.n
+    ? `⚔️ ${ours.n} battle${ours.n === 1 ? "" : "s"} with our pirates this week, ${everyone.n} across the alliance`
+    : `⚓ A quiet week here (${everyone.n} battle${everyone.n === 1 ? "" : "s"} across the alliance). Fancy a duel? Try \`/cadesim queue\`.`);
+  if (origin) lines.push("", `🌐 Full ladder: <${origin}/?server=${g.guild_id}>`);
+  return lines.join("\n").slice(0, 2000);
 }
 
 // Fills in the names of servers set up before the website existed (a few per run)
@@ -343,15 +579,11 @@ async function settle(env, match, players) {
 
 async function ladder(i, env, scope, mode, origin) {
   const me = userOf(i);
-  const rows = scope === "server"
-    ? await all(env,
-      `SELECT p.user_id, p.pirate, r.rating, r.wins, r.losses, r.games FROM ratings r
-       JOIN players p ON p.user_id = r.user_id AND p.home_guild = ?
-       WHERE r.mode = ? AND r.games > 0 ORDER BY r.rating DESC, r.games DESC`, i.guild_id, mode)
-    : await all(env,
-      `SELECT p.user_id, p.pirate, r.rating, r.wins, r.losses, r.games FROM ratings r
-       JOIN players p ON p.user_id = r.user_id
-       WHERE r.mode = ? AND r.games > 0 ORDER BY r.rating DESC, r.games DESC`, mode);
+  const rows = await all(env,
+    `SELECT p.user_id, p.pirate, r.rating, r.wins, r.losses, r.games FROM ratings r
+     JOIN players p ON p.user_id = r.user_id AND p.retired = 0 ${scope === "server" ? "AND p.home_guild = ?" : ""}
+     WHERE r.mode = ? AND r.games > 0 ORDER BY r.rating DESC, r.games DESC`,
+    ...(scope === "server" ? [i.guild_id] : []), mode);
 
   const where = scope === "server" ? "this server's" : "the alliance";
   if (!rows.length) return privately(`Nobody is on ${where} ${mode === "duel" ? "duel" : "team battle"} ladder yet. Report a result with \`/cadesim ${mode}\`.`);
@@ -375,10 +607,10 @@ async function ladder(i, env, scope, mode, origin) {
 
 // ---------- /cadesim stats ----------
 
-async function stats(i, env, id) {
+async function stats(i, env, id, origin) {
   const me = userOf(i);
-  const player = await one(env, "SELECT pirate, home_guild FROM players WHERE user_id = ?", id);
-  if (!player) return privately(id === me ? "You're not on the ladder yet. Join with `/cadesim register`." : "That pirate isn't on the ladder yet.");
+  const player = await one(env, "SELECT pirate, home_guild FROM players WHERE user_id = ? AND retired = 0", id);
+  if (!player) return privately(id === me ? "You're not on the ladder yet. Join with `/cadesim register`." : "That pirate isn't on the ladder.");
   const ratings = await all(env, "SELECT * FROM ratings WHERE user_id = ? AND games > 0", id);
   if (!ratings.length) return privately(`**${md(player.pirate)}** hasn't played a ladder match yet.`);
 
@@ -386,9 +618,11 @@ async function stats(i, env, id) {
   for (const mode of ["duel", "team"]) {
     const s = ratings.find((x) => x.mode === mode);
     if (!s) continue;
-    const allianceRank = (await one(env, "SELECT COUNT(*) AS n FROM ratings WHERE mode = ? AND games > 0 AND rating > ?", mode, s.rating)).n + 1;
+    const allianceRank = (await one(env,
+      `SELECT COUNT(*) AS n FROM ratings r JOIN players p ON p.user_id = r.user_id AND p.retired = 0
+       WHERE r.mode = ? AND r.games > 0 AND r.rating > ?`, mode, s.rating)).n + 1;
     const serverRank = (await one(env,
-      `SELECT COUNT(*) AS n FROM ratings r JOIN players p ON p.user_id = r.user_id AND p.home_guild = ?
+      `SELECT COUNT(*) AS n FROM ratings r JOIN players p ON p.user_id = r.user_id AND p.home_guild = ? AND p.retired = 0
        WHERE r.mode = ? AND r.games > 0 AND r.rating > ?`, player.home_guild, mode, s.rating)).n + 1;
     const where = player.home_guild === i.guild_id ? "here" : "in their home server";
     const streak = s.streak > 1 ? ` · 🔥 ${s.streak} wins in a row` : s.streak < -1 ? ` · ${-s.streak} losses in a row` : "";
@@ -426,10 +660,29 @@ async function stats(i, env, id) {
     });
   }
 
-  return message(null, { embeds: [{ title: `⚓ ${player.pirate}`, fields, color: 0x1f6870 }] });
+  return message(null, { embeds: [{
+    title: `⚓ ${player.pirate}`,
+    ...(origin ? { url: `${origin}/?pirate=${encodeURIComponent(player.pirate)}` } : {}),
+    fields,
+    color: 0x1f6870,
+  }] });
 }
 
 // ---------- Helpers ----------
+
+function cleanName(raw) {
+  const pirate = String(raw || "").trim().replace(/\s+/g, " ");
+  if (!NAME_RULE.test(pirate)) return null;
+  return pirate.charAt(0).toUpperCase() + pirate.slice(1); // Puzzle Pirates names start with a capital letter
+}
+
+async function notRegistered(env, ids) {
+  const rows = await all(env, `SELECT user_id FROM players WHERE retired = 0 AND user_id IN (${marks(ids)})`, ...ids);
+  const known = new Set(rows.map((r) => r.user_id));
+  return ids.filter((id) => !known.has(id));
+}
+const needRegister = (missing) =>
+  `${missing.map((id) => `<@${id}>`).join(", ")} ${missing.length === 1 ? "needs" : "need"} to join the ladder first with \`/cadesim register\`.`;
 
 async function pirates(env, ids) {
   if (!ids.length) return {};
@@ -440,14 +693,6 @@ async function pirates(env, ids) {
 const side = (players, s) => players.filter((p) => p.side === s).map((p) => p.user_id);
 const list = (names, ids) => ids.map((id) => `**${md(names[id] || "someone")}**`).join(", ");
 const md = (s) => String(s).replace(/([*_~`|\\[\]])/g, "\\$1");
-
-function buttons(id) {
-  return {
-    type: 1,
-    components: [
-      { type: 2, style: 3, label: "Confirm", custom_id: `cs:ok:${id}` },
-      { type: 2, style: 4, label: "Dispute", custom_id: `cs:no:${id}` },
-      { type: 2, style: 2, label: "Cancel", custom_id: `cs:x:${id}` },
-    ],
-  };
-}
+const clip = (s) => (String(s).length > 30 ? String(s).slice(0, 29) + "…" : String(s));
+const row = (...components) => ({ type: 1, components });
+const btn = (label, custom_id, style) => ({ type: 2, style, label, custom_id });

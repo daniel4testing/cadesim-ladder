@@ -1,9 +1,10 @@
 // The slash commands. If you change anything here, raise COMMANDS_VERSION by one
 // so the bot sends the new version to Discord (it checks every 5 minutes).
 
-export const COMMANDS_VERSION = "1";
+export const COMMANDS_VERSION = "2";
 
 const GUILD_ONLY = { contexts: [0], integration_types: [0] }; // servers only, not DMs
+const MANAGERS_ONLY = String(1 << 5); // only shown to people who can Manage Server
 
 const result = (team) => ({
   type: 3, name: "result", description: "How it went", required: true,
@@ -13,6 +14,7 @@ const result = (team) => ({
   ],
 });
 const user = (name, description, required = false) => ({ type: 6, name, description, required });
+const pirateName = (name, description) => ({ type: 3, name, description, required: true, min_length: 2, max_length: 20 });
 
 export const COMMANDS = [
   {
@@ -22,7 +24,10 @@ export const COMMANDS = [
     ...GUILD_ONLY,
     options: [
       { type: 1, name: "register", description: "Join the ladder (or change your pirate name)",
-        options: [{ type: 3, name: "pirate", description: "Your pirate's name in Puzzle Pirates", required: true, min_length: 2, max_length: 20 }] },
+        options: [pirateName("pirate", "Your pirate's name in Puzzle Pirates")] },
+      { type: 1, name: "challenge", description: "Challenge someone to a duel",
+        options: [user("opponent", "Who you're challenging", true)] },
+      { type: 1, name: "queue", description: "Look for a duel: anyone on the ladder can take it (open for 1 hour)" },
       { type: 1, name: "duel", description: "Report a 1v1 result",
         options: [user("opponent", "Who you fought", true), result(false)] },
       { type: 1, name: "team", description: "Report a team battle (same number of players on each side)",
@@ -62,7 +67,26 @@ export const COMMANDS = [
     description: "Pick the channel where this server uses the Cadesim ladder",
     type: 1,
     ...GUILD_ONLY,
-    default_member_permissions: String(1 << 5), // only shown to people who can Manage Server
-    options: [{ type: 7, name: "channel", description: "The ladder channel", required: true, channel_types: [0] }],
+    default_member_permissions: MANAGERS_ONLY,
+    options: [
+      { type: 7, name: "channel", description: "The ladder channel", required: true, channel_types: [0] },
+      { type: 5, name: "weekly_post", description: "Post this server's ladder there every Monday (on if you leave it out)" },
+    ],
+  },
+  {
+    name: "cadesim-admin",
+    description: "Manage this server's pirates on the ladder",
+    type: 1,
+    ...GUILD_ONLY,
+    default_member_permissions: MANAGERS_ONLY,
+    options: [
+      { type: 1, name: "rename", description: "Change a pirate's name",
+        options: [
+          { ...pirateName("pirate", "The pirate (start typing to search)"), autocomplete: true },
+          pirateName("new_name", "Their new pirate name"),
+        ] },
+      { type: 1, name: "remove", description: "Take a pirate off the ladders and free their name (their past matches stay)",
+        options: [{ ...pirateName("pirate", "The pirate (start typing to search)"), autocomplete: true }] },
+    ],
   },
 ];
