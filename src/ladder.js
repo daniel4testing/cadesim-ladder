@@ -8,7 +8,7 @@ import { COMMANDS, COMMANDS_VERSION } from "./commands.js";
 import { all, one, run, stmt, marks } from "./db.js";
 import { api, message, privately, update, userOf, isManager } from "./discord.js";
 
-const START_RATING = 1050; // the middle of Distinguished
+const START_RATING = 1050; // the middle of Respected
 const PROVISIONAL_GAMES = 5; // shown as provisional until this many games
 const FAST_GAMES = 10; // the first games move a rating faster, so new players find their level
 const K_FAST = 40;
@@ -20,7 +20,7 @@ const LADDER_SIZE = 10;
 // Rank names from Puzzle Pirates' own standings
 const TIERS = [
   [1500, "Ultimate"], [1400, "Legendary"], [1300, "Grand-Master"], [1200, "Renowned"],
-  [1100, "Master"], [1000, "Distinguished"], [900, "Respected"], [800, "Mediocre"], [-Infinity, "Piddling"],
+  [1100, "Master"], [1000, "Respected"], [900, "Distinguished"], [800, "Able"], [-Infinity, "Piddling"],
 ];
 const tier = (r) => TIERS.find(([min]) => r >= min)[1];
 const MODE_NAME = { duel: "Duel", team: "Team battle" };
