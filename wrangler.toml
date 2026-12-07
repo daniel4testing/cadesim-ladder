@@ -12,11 +12,11 @@ crons = ["*/5 * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "cadesim-ladder"
-database_id = "PASTE-YOUR-DATABASE-ID-HERE"
+database_id = "3c458ca7-b6ff-4e0f-91a2-ccd0258cb8d2"
 
 [vars]
 # Discord Developer Portal > your app > General Information > Public Key
-DISCORD_PUBLIC_KEY = "PASTE-YOUR-PUBLIC-KEY-HERE"
+DISCORD_PUBLIC_KEY = "89d6e86338d078a5998e4e53eb1638029bf646497374deb870977fcc96ea3d2b"
 
 # The bot token is a secret: add it in Cloudflare (Settings > Variables and Secrets)
 # as DISCORD_BOT_TOKEN. Never put it in this file.
