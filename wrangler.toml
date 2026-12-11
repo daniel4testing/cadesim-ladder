@@ -22,8 +22,10 @@ database_id = "3c458ca7-b6ff-4e0f-91a2-ccd0258cb8d2"
 # Discord Developer Portal > your app > General Information > Public Key
 DISCORD_PUBLIC_KEY = "89d6e86338d078a5998e4e53eb1638029bf646497374deb870977fcc96ea3d2b"
 
-# The bot token is a secret: add it in Cloudflare (Settings > Variables and Secrets)
-# as DISCORD_BOT_TOKEN. Never put it in this file.
+# Secrets go in Cloudflare (Settings > Variables and Secrets), never in this file:
+#   DISCORD_BOT_TOKEN      Developer Portal > Bot > Reset Token
+#   DISCORD_CLIENT_SECRET  Developer Portal > OAuth2 > Reset Secret (website sign-in)
+#   SESSION_SECRET         any long random text (signs the website's sign-in cookies)
 
 [observability]
 enabled = true

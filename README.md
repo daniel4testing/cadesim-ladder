@@ -8,10 +8,13 @@ It runs as a Cloudflare Worker with a D1 database (both free), so there's no ser
 
 ## How it works
 
-- **Pirates register once** with `/cadesim register pirate:Name`. Their ratings are tied to their Discord account, so they're the same pirate in every server and can't be duplicated. Pirate names are unique.
-- **Home server:** the server where a pirate registers is their home server, and its leaderboard lists them. Running `/cadesim register` in another server moves them there, keeping their ratings.
+- **Who you are is your Discord account.** Each player has a **display name** of their choice (their pirate name, a nickname…), which doesn't have to be unique, and their **Discord @username**, shown underneath so lookalikes can't be confused. Ratings are tied to the Discord account, so a player is the same in every server.
+- **Joining:** sign in on the website with Discord (choose a display name and home server), or `/cadesim register name:...` in Discord. **Server managers can register someone by their Discord user ID** (`/cadesim-admin register` or on the website), for people who haven't joined.
+- **Home server:** a player's home server lists them on its own leaderboard. Changing it (on the website, or `/cadesim register` in another server) keeps their ratings.
 - **Finding a duel:** `/cadesim challenge` someone (open for 24 hours), or `/cadesim queue` to let anyone on the ladder take you on (open for 1 hour). Once accepted, the message shows "*Name* won" buttons: after the fight, either duelist clicks the winner and the other confirms.
-- **Reporting:** results can also be reported directly with `/cadesim duel` or `/cadesim team`. Anyone on the other side clicks **Confirm**, and ratings update. **Dispute** sends it to that server's managers. Results nobody confirms count automatically after 24 hours.
+- **Reporting on the website** (**Report a match**): duel or team battle, pick the players by typing their display name or @username, say who won, and add the **screenshot of the Cadesim result** (choose it, drag it in or paste it). The bot posts the result with the screenshot in the reporter's home server's ladder channel, with Confirm / Dispute buttons. **Server managers can report for other players** (e.g. when they forget), including team battles.
+- **Reporting in Discord:** `/cadesim duel` or `/cadesim team`, with an optional `proof:` screenshot. Every player box searches **ladder players** by display name or @username as you type.
+- **Confirming:** results **count automatically after 24 hours unless someone disputes them**. The other side can **Confirm** early or **Dispute**, from the buttons in Discord or under **My matches** on the website. Disputes go to that server's managers, who also see them under My matches.
 - **Weekly post:** every Monday from 17:00 UTC, each server's ladder channel gets its top 5 duelists, the team battle leader, the week's biggest climber, the longest streak and how many battles were fought. Turn it off with `/cadesim-setup weekly_post:False`.
 - **Two ratings per pirate:** one for duels (1v1) and one for team battles, each with its own leaderboard.
 - **Ratings:** Elo, like chess. Everyone starts at 1050. Beating a stronger opponent earns more, and losing to a weaker one costs more. The first 10 games move faster so new players find their level, and players show as provisional until 5 games.
@@ -37,27 +40,38 @@ The Worker's address (e.g. `https://cadesim-ladder.YOUR-NAME.workers.dev`) shows
 - the whole alliance, or one server's own ladder (dropdown);
 - duels or team battles;
 - every pirate's rank, rating, wins and losses, win rate and streak, with medals for the top 3 and each pirate's home server;
-- a search box, recent battles with rating changes, and the rank guide.
+- a search box (display names and @usernames), recent battles with rating changes and their **screenshots**, and the rank guide.
 
-Clicking a pirate opens their page (`?pirate=Name`): their duel and team ratings with ranks, a chart of their rating over time with the rank lines marked, their best wins, their biggest rival, every battle with its rating change, and a link to their Yoweb page (the ocean is set by `OCEAN` near the bottom of `public/index.html`). `/cadesim stats` in Discord links there too. Links can be shared: `?server=<server ID>` opens one server's ladder and `&mode=team` opens team battles. The `/cadesim ladder` reply in Discord links to the matching page. The page works in light and dark mode and on phones.
+**Signed in with Discord**, the website also has:
+
+- **Report a match**, with the screenshot (see above);
+- **My matches**: results you played in or reported that haven't counted yet, to confirm, dispute or cancel; managers also see disputes in their servers;
+- **Your profile**: change your display name and home server;
+- **Register a player** (server managers): add someone by Discord user ID.
+
+Signing in only asks Discord for your identity and your server list (to know which ladder servers you're in, and where you're a manager). It never posts anything for you.
+
+Clicking a player opens their page (`?id=<Discord user ID>`; old `?pirate=Name` links still work): their duel and team ratings with ranks, a chart of their rating over time with the rank lines marked, their best wins, their biggest rival, every battle with its rating change, and a link to their Yoweb page (the ocean is set by `OCEAN` near the bottom of `public/index.html`). `/cadesim stats` in Discord links there too. Links can be shared: `?server=<server ID>` opens one server's ladder and `&mode=team` opens team battles. The `/cadesim ladder` reply in Discord links to the matching page. The page works in light and dark mode and on phones.
 
 ## Commands
 
 | Command | Who | What it does |
 |---|---|---|
 | `/cadesim-setup channel:#cadesim` | Server managers | Picks the channel where this server uses the ladder. Run it once per server. Add `weekly_post:False` to turn off the Monday post. |
-| `/cadesim-admin rename pirate:Name new_name:Name` | Server managers | Changes the name of one of this server's pirates. |
-| `/cadesim-admin remove pirate:Name` | Server managers | Takes one of this server's pirates off the ladders and frees their name. Their past matches stay, and `/cadesim register` brings them back with their ratings. |
-| `/cadesim register pirate:Name` | Everyone | Join the ladder, change your pirate name, or move to this server's ladder. |
-| `/cadesim challenge opponent:@x` | Everyone | Challenge someone to a duel, with Accept / Decline buttons. |
-| `/cadesim queue` | Everyone | "Looking for a duel": the first pirate to click **Fight me** takes it. |
-| `/cadesim duel opponent:@x result:...` | Everyone | Report a 1v1 result. |
-| `/cadesim team result:... opponent1:@x ...` | Everyone | Report a team battle, up to 4 per side. You're on your own team automatically, and both sides need the same number of players. |
+| `/cadesim-admin register discord_id:... name:...` | Server managers | Puts someone on the ladder by their Discord user ID (Developer Mode: right-click them › Copy User ID), with this server as home. |
+| `/cadesim-admin duel winner:... loser:... proof:` | Server managers | Reports a duel for two other players. Either of them can dispute it. |
+| `/cadesim-admin rename pirate:... new_name:...` | Server managers | Changes the display name of one of this server's players. |
+| `/cadesim-admin remove pirate:...` | Server managers | Takes one of this server's players off the ladders. Their past matches stay, and `/cadesim register` brings them back with their ratings. |
+| `/cadesim register name:...` | Everyone | Join the ladder, change your display name, or move to this server's ladder. |
+| `/cadesim challenge opponent:...` | Everyone | Challenge someone to a duel, with Accept / Decline buttons. |
+| `/cadesim queue` | Everyone | "Looking for a duel": the first player to click **Fight me** takes it. |
+| `/cadesim duel opponent:... result:... proof:` | Everyone | Report a 1v1 result, optionally with the screenshot. |
+| `/cadesim team result:... opponent1:... proof:` | Everyone | Report a team battle, up to 4 per side. You're on your own team automatically, and both sides need the same number of players. |
 | `/cadesim ladder` | Everyone | The alliance leaderboard. Add `scope:This server` for this server's own, and `mode:Team battles` for team ratings. |
 | `/cadesim stats` | Everyone | A pirate's ratings, ranks, record, streak, recent matches and duel record against you. |
 | `/cadesim resolve match:12 outcome:...` | Server managers | Settle a disputed or stuck result: count it, flip the winner, or cancel. Only the server where it was reported can settle it. |
 
-"Server managers" means members with **Administrator** or **Manage Server** in that server, and they can only manage pirates whose home server is theirs. `/cadesim` only works in the channel picked with `/cadesim-setup`; `/cadesim-admin` works anywhere and only the manager sees its replies.
+Player boxes (`opponent`, `teammate…`, `pirate`, `winner`, `loser`) search ladder players as you type: pick from the list. "Server managers" means members with **Administrator** or **Manage Server** in that server, and they can only manage players whose home server is theirs. `/cadesim` only works in the channel picked with `/cadesim-setup`; `/cadesim-admin` works anywhere and only the manager sees its replies.
 
 ---
 
@@ -69,8 +83,10 @@ src/index.js      entry point: receives Discord requests, serves the website's d
 src/ladder.js     everything the ladder does (commands, buttons, ratings, leaderboards)
 src/commands.js   the slash command definitions
 src/db.js         the database tables (created automatically)
-src/discord.js    helpers for talking to Discord
+src/discord.js    helpers for talking to Discord (including posting screenshots)
 src/site.js       the data the website shows (/api/ladder and /api/pirate)
+src/auth.js       signing in to the website with Discord (signed session cookies)
+src/api.js        the website's actions: joining, reporting with a screenshot, confirming, admins
 wrangler.toml     Worker settings: website folder, database, schedule, public key
 package.json      project info for Cloudflare's build
 ```
@@ -82,10 +98,12 @@ package.json      project info for Cloudflare's build
 | `wrangler.toml` | `database_id` | The D1 database's ID (Cloudflare › Storage & Databases › D1). |
 | `wrangler.toml` | `DISCORD_PUBLIC_KEY` | Discord Developer Portal › the app › General Information › Public Key. |
 | Cloudflare dashboard (**Secret**) | `DISCORD_BOT_TOKEN` | Developer Portal › the app › Bot › Reset Token. Only ever stored as a secret, never in a file on GitHub. |
+| Cloudflare dashboard (**Secret**) | `DISCORD_CLIENT_SECRET` | Developer Portal › the app › OAuth2 › Reset Secret. For signing in on the website. |
+| Cloudflare dashboard (**Secret**) | `SESSION_SECRET` | Any long random text (at least 32 characters). Signs the website's sign-in cookies; changing it signs everyone out. |
 
 Rating rules (starting rating, how fast ratings move, the daily limit, the 24-hour auto-count), how long challenges and queue posts stay open, and when the weekly post goes out are constants at the top of `src/ladder.js`. If you change a **command** in `src/commands.js`, raise `COMMANDS_VERSION` by one so the bot sends the new version to Discord. It checks every 5 minutes.
 
-The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesim-ladder › Explore Data). The tables are `players`, `ratings`, `matches`, `match_players`, `challenges`, `guilds` (including each server's name for the website and its weekly post setting) and `meta`. New columns are added to older databases automatically.
+The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesim-ladder › Explore Data). The tables are `players` (display name, Discord @username, home server), `ratings`, `matches` (including where each screenshot was posted), `match_players`, `challenges`, `guilds` (including each server's name for the website and its weekly post setting) and `meta`. New columns are added to older databases automatically. Screenshots themselves stay in Discord, in the ladder channel; the website asks the bot for a fresh link when showing one.
 
 ---
 
@@ -98,9 +116,18 @@ The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesi
 5. **Cloudflare:** Workers & Pages › Create › Import a repository › pick the repo › Deploy. Then Settings › Variables and Secrets › add `DISCORD_BOT_TOKEN` as a **Secret**.
 6. **Interactions URL:** in the Developer Portal › General Information, set **Interactions Endpoint URL** to the Worker's address plus `/interactions`, e.g. `https://cadesim-ladder.YOUR-NAME.workers.dev/interactions`, and save.
 7. **Invite** the bot to each server with this link (put in your Application ID):
-   `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot+applications.commands&permissions=19456`
-   That asks for View Channels, Send Messages and Embed Links.
+   `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot+applications.commands&permissions=117760`
+   That asks for View Channels, Send Messages, Embed Links, Attach Files (screenshots) and Read Message History (to show screenshots on the website).
 8. In each server, a manager runs `/cadesim-setup`. The commands appear within 5 minutes of the first deploy. Press Ctrl+R in Discord if they don't.
+9. **Website sign-in:** in the Developer Portal › **OAuth2**, click **Add Redirect** and enter the Worker's address plus `/auth/callback` (e.g. `https://cadesim-ladder.YOUR-NAME.workers.dev/auth/callback`), then **Save Changes**. On the same page, **Reset Secret** and copy it. In Cloudflare, add it as the Secret `DISCORD_CLIENT_SECRET`, and add a Secret `SESSION_SECRET` with any long random text.
+
+## Updating from the version without website reporting
+
+1. Upload the new files (`src/auth.js` and `src/api.js` are new; the others replace the old ones).
+2. Do step 9 above (redirect, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET`).
+3. In each server's ladder channel, give the bot's role **Attach Files** and **Read Message History** (channel settings › Permissions), so it can post screenshots and the website can show them.
+
+Existing players keep their ratings and history: their old pirate name becomes their display name, and their @username is filled in within a few minutes. The commands update by themselves within 5 minutes.
 
 ## When something isn't working
 
@@ -109,5 +136,9 @@ The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesi
 - **Discord won't save the Interactions Endpoint URL:** the Worker must be deployed first, and `DISCORD_PUBLIC_KEY` in `wrangler.toml` must match the portal.
 - **"Something went wrong" replies:** check the logs. A missing or wrong `database_id` is the usual cause.
 - **Auto-counted results aren't posted:** the bot can't see or post in that server's ladder channel. Check its channel permissions.
+- **"The result couldn't be posted in the ladder channel" on the website:** the bot needs **View Channel**, **Send Messages** and **Attach Files** in that server's ladder channel. Nothing is saved when this happens, so the report can simply be sent again after fixing it.
+- **Screenshots don't show on the website:** the bot needs **Read Message History** in the ladder channel, and the screenshot message mustn't have been deleted.
+- **"Sign in with Discord" says something went wrong:** check the redirect in the Developer Portal › OAuth2 matches the Worker's address plus `/auth/callback` exactly, and that `DISCORD_CLIENT_SECRET` and `SESSION_SECRET` are set as Secrets.
+- **Someone's server is missing when joining on the website:** the bot must be in that server and set up there with `/cadesim-setup`; then they sign out and in again.
 - **The website shows "A flag server" instead of a name:** the bot couldn't read that server's name yet. It retries every 5 minutes; running `/cadesim-setup` again in that server also fixes it.
 - **The website is blank or says the ladder couldn't be loaded:** check the logs, and that `wrangler.toml` still has the `[assets]` section.
