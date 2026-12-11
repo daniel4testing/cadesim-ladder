@@ -184,6 +184,71 @@
   @media (max-width: 44rem) { .two { grid-template-columns: 1fr; } }
 
   .status { margin-top: 1.25rem; color: var(--muted); }
+
+  /* ---------- Account bar ---------- */
+  .account { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.4rem 1rem; font-size: 0.95rem; color: #C9DAD8; min-height: 1.75rem; }
+  .account a { color: #F2F6F4; text-decoration: none; }
+  .account a:hover { text-decoration: underline; }
+  .account .me-name { color: #F2F6F4; font-weight: 700; }
+  .btn-discord { display: inline-flex; align-items: center; gap: 0.45rem; background: #5865F2; color: #fff !important; border-radius: 4px; padding: 0.35rem 0.8rem; font-weight: 500; }
+  .btn-discord:hover { text-decoration: none !important; background: #4752C4; }
+  .btn-report { border: 1px solid #E9C774; color: #E9C774 !important; border-radius: 4px; padding: 0.3rem 0.75rem; font-weight: 700; }
+  .btn-report:hover { background: rgba(233, 199, 116, 0.12); text-decoration: none !important; }
+
+  /* ---------- Forms (join, report, my matches) ---------- */
+  .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem 1.25rem 1.4rem; margin-top: 1.5rem; }
+  .panel h2 { margin-bottom: 0.4rem; }
+  .panel > p.note:first-of-type { margin-top: 0; }
+  .form { display: grid; gap: 1.1rem; margin-top: 1rem; }
+  .form label, .form .label { display: block; font-weight: 500; margin-bottom: 0.35rem; }
+  .form .hint { font-size: 0.9rem; color: var(--muted); margin: 0.3rem 0 0; }
+  .form input[type="text"], .form select {
+    font: inherit; color: var(--ink); background: var(--foam); border: 1px solid var(--line); border-radius: 4px;
+    padding: 0.55rem 0.7rem; min-height: 2.6rem; width: 100%; max-width: 26rem;
+  }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .seg button { font: 500 0.98rem/1 var(--sans); color: var(--ink); background: transparent; border: 0; padding: 0.6rem 1rem; min-height: 2.5rem; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .primary { font: 700 1rem/1 var(--sans); color: var(--paper); background: var(--brass); border: 0; border-radius: 4px; padding: 0.75rem 1.3rem; cursor: pointer; min-height: 2.75rem; }
+  .primary:disabled { opacity: 0.55; cursor: default; }
+  .secondary { font: 500 0.95rem/1 var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 0.5rem 0.85rem; cursor: pointer; min-height: 2.3rem; }
+  .secondary:hover { border-color: var(--ink); }
+  .danger { color: var(--signal); }
+  .msg { margin: 0.75rem 0 0; font-weight: 500; }
+  .msg.ok { color: var(--gain); }
+  .msg.bad { color: var(--signal); }
+
+  /* Player picker */
+  .picker { position: relative; max-width: 26rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.4rem; }
+  .chip { display: inline-flex; align-items: center; gap: 0.35rem; background: var(--brass-soft); color: var(--ink); border-radius: 999px; padding: 0.2rem 0.3rem 0.2rem 0.7rem; font-size: 0.95rem; }
+  .chip small { color: var(--muted); }
+  .chip button { border: 0; background: transparent; color: var(--ink); cursor: pointer; font-size: 1.05rem; line-height: 1; padding: 0.1rem 0.35rem; border-radius: 999px; }
+  .chip button:hover { background: rgba(0,0,0,0.08); }
+  .results { position: absolute; z-index: 5; left: 0; right: 0; margin: 0.2rem 0 0; padding: 0.25rem; list-style: none;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
+  .results button { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); background: transparent; border: 0; border-radius: 4px; padding: 0.45rem 0.6rem; cursor: pointer; }
+  .results button:hover, .results button:focus { background: var(--foam); }
+  .results .sub { display: inline; margin-left: 0.4rem; }
+
+  /* Screenshot drop zone */
+  .drop { display: grid; place-items: center; gap: 0.4rem; text-align: center; max-width: 26rem; min-height: 8rem; padding: 1rem;
+    border: 2px dashed var(--line); border-radius: 6px; background: var(--foam); color: var(--muted); cursor: pointer; }
+  .drop.over { border-color: var(--brass); color: var(--ink); }
+  .drop img { max-width: 100%; max-height: 14rem; border-radius: 4px; }
+  .drop strong { color: var(--ink); }
+
+  /* My matches */
+  .pending { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+  .pending li { padding: 0.85rem 0; border-bottom: 1px solid var(--line); }
+  .pending li:last-child { border-bottom: 0; }
+  .pending .line { font: 400 1.05rem/1.4 var(--serif); }
+  .pending .meta { font-size: 0.9rem; color: var(--muted); margin: 0.15rem 0 0.5rem; }
+  .pending .acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .tag { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 3px; border: 1px solid var(--line); margin-left: 0.4rem; }
+  .tag.disputed { border-color: var(--signal); color: var(--signal); }
+  .shot { font-size: 0.88rem; }
   footer { border-top: 1px solid var(--line); padding: 1.25rem 0 2rem; font-size: 0.9rem; color: var(--muted); }
 
   @media (max-width: 44rem) {
@@ -206,6 +271,7 @@
 <body>
 <header class="board">
   <div class="wrap">
+    <nav class="account" id="account" aria-label="Your account"></nav>
     <a class="crumb" id="crumb" href="./" hidden>← Cadesim Ladder</a>
     <div class="title">
       <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
@@ -242,6 +308,18 @@
 </header>
 
 <main class="wrap">
+ <!-- Join the ladder (signed in, not on it yet) -->
+ <section class="panel" id="join" hidden aria-labelledby="join-title">
+   <h2 id="join-title">Join the ladder</h2>
+   <p class="note">You're signed in as <b id="join-user"></b>. Pick the name everyone sees on the ladder. It doesn't have to be unique: your Discord account is what identifies you.</p>
+   <div class="form">
+     <div><label for="join-name">Display name</label><input id="join-name" type="text" maxlength="24" placeholder="e.g. your pirate name" autocomplete="off"></div>
+     <div id="join-home-field"><label for="join-home">Home server</label><select id="join-home"></select>
+       <p class="hint">Your home server's ladder lists you; every server sees you on the alliance ladder.</p></div>
+     <div><button type="button" class="primary" id="join-go">Join the ladder</button><p class="msg" id="join-msg" role="status"></p></div>
+   </div>
+ </section>
+
  <div id="ladder-view">
   <p class="flagship" id="flagship" hidden></p>
   <p class="status" id="status">Reading the ladder…</p>
@@ -269,14 +347,69 @@
     <section aria-labelledby="recent-title">
       <h2 id="recent-title">Recent battles</h2>
       <ul class="battles" id="battles"></ul>
-      <p class="note" id="no-battles" hidden>No battles yet. They appear here once a result is confirmed in Discord.</p>
+      <p class="note" id="no-battles" hidden>No battles yet. They appear here once a result counts.</p>
     </section>
     <section aria-labelledby="guide-title">
       <h2 id="guide-title">Ranks</h2>
       <ul class="guide" id="guide"></ul>
-      <p class="note">Everyone starts at 1050. Beating a stronger opponent earns more points. Pirates are marked <i>provisional</i> until they’ve played 5 games. Join from Discord with <code>/cadesim register</code>.</p>
+      <p class="note">Everyone starts at 1050. Beating a stronger opponent earns more points. Pirates are marked <i>provisional</i> until they’ve played 5 games. Join by signing in with Discord above, or with <code>/cadesim register</code> in Discord.</p>
     </section>
   </div>
+ </div>
+
+ <!-- Report a match -->
+ <div id="report-view" hidden>
+   <section class="panel" aria-labelledby="report-title">
+     <h2 id="report-title">The match</h2>
+     <p class="note">The result is posted in your server's ladder channel with the screenshot. The other side can confirm or dispute it; it counts automatically after 24 hours if nobody disputes.</p>
+     <div class="form">
+       <div><span class="label" id="r-mode-label">Battle</span>
+         <div class="seg" role="group" aria-labelledby="r-mode-label"><button type="button" data-rmode="duel" aria-pressed="true">Duel (1v1)</button><button type="button" data-rmode="team" aria-pressed="false">Team battle</button></div></div>
+       <div id="r-for-field" hidden><span class="label" id="r-for-label">Reporting</span>
+         <div class="seg" role="group" aria-labelledby="r-for-label"><button type="button" data-rfor="me" aria-pressed="true">A match I played</button><button type="button" data-rfor="others" aria-pressed="false">For other players (manager)</button></div>
+         <div id="r-server-field" hidden style="margin-top:0.6rem"><label for="r-server">Post it in</label><select id="r-server"></select></div></div>
+       <div id="r-result-field"><span class="label" id="r-result-label">Result</span>
+         <div class="seg" role="group" aria-labelledby="r-result-label"><button type="button" data-rres="won" aria-pressed="true" id="r-won">I won</button><button type="button" data-rres="lost" aria-pressed="false" id="r-lost">I lost</button></div></div>
+       <div id="r-side-a"></div>
+       <div id="r-side-b"></div>
+       <div><span class="label" id="r-proof-label">Screenshot of the result</span>
+         <div class="drop" id="r-drop" role="button" tabindex="0" aria-labelledby="r-proof-label">
+           <span id="r-drop-text"><strong>Click to choose</strong>, drag it here, or paste it (Ctrl+V)</span>
+           <img id="r-preview" alt="The screenshot you added" hidden>
+         </div>
+         <input type="file" id="r-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+         <p class="hint">PNG, JPG, WebP or GIF, up to 8 MB.</p></div>
+       <div><button type="button" class="primary" id="r-go">Report the match</button><p class="msg" id="r-msg" role="status"></p></div>
+     </div>
+   </section>
+ </div>
+
+ <!-- My matches, my profile, and manager tools -->
+ <div id="me-view" hidden>
+   <section class="panel" aria-labelledby="mine-title">
+     <h2 id="mine-title">My matches waiting</h2>
+     <p class="note">Results you reported or played in that haven't counted yet. Server managers also see disputes to settle here.</p>
+     <ul class="pending" id="mine"></ul>
+     <p class="note" id="mine-none" hidden>Nothing waiting. <a href="?report">Report a match</a></p>
+   </section>
+   <section class="panel" id="profile" hidden aria-labelledby="profile-title">
+     <h2 id="profile-title">Your profile</h2>
+     <div class="form">
+       <div><label for="pf-name">Display name</label><input id="pf-name" type="text" maxlength="24" autocomplete="off"><p class="hint" id="pf-user"></p></div>
+       <div><label for="pf-home">Home server</label><select id="pf-home"></select></div>
+       <div><button type="button" class="secondary" id="pf-go">Save</button> <a id="pf-page" href="#">See my ladder page</a><p class="msg" id="pf-msg" role="status"></p></div>
+     </div>
+   </section>
+   <section class="panel" id="admin" hidden aria-labelledby="admin-title">
+     <h2 id="admin-title">Register a player (server managers)</h2>
+     <p class="note">For someone who hasn't joined yet. In Discord, turn on Developer Mode (Settings › Advanced), then right-click them › <b>Copy User ID</b>. They can change their display name later.</p>
+     <div class="form">
+       <div><label for="ad-id">Discord user ID</label><input id="ad-id" type="text" inputmode="numeric" maxlength="20" placeholder="e.g. 123456789012345678" autocomplete="off"></div>
+       <div><label for="ad-name">Display name</label><input id="ad-name" type="text" maxlength="24" autocomplete="off"></div>
+       <div><label for="ad-server">Home server</label><select id="ad-server"></select></div>
+       <div><button type="button" class="secondary" id="ad-go">Register them</button><p class="msg" id="ad-msg" role="status"></p></div>
+     </div>
+   </section>
  </div>
 
  <div id="pirate-view" hidden>
@@ -335,12 +468,12 @@
     return node;
   }
   // Names open the pirate's page on this site; their Yoweb page is linked from there
-  const pirateLink = (name) => el("a", { href: `?pirate=${encodeURIComponent(name)}` }, name);
+  const pirateLink = (name, id) => el("a", { href: id ? `?id=${id}` : `?pirate=${encodeURIComponent(name)}` }, name);
   const yowebLink = (name) => el("a", {
     href: `https://${OCEAN}.puzzlepirates.com/yoweb/pirate.wm?target=${encodeURIComponent(name)}`,
     target: "_blank", rel: "noopener",
   }, "Yoweb page");
-  const nameOf = (p) => (p.linked === false ? document.createTextNode(p.pirate) : pirateLink(p.pirate));
+  const nameOf = (p) => (p.linked === false ? document.createTextNode(p.pirate) : pirateLink(p.pirate, p.id));
   const joinNodes = (nodes) => nodes.flatMap((n, k) => (k ? [", ", n] : [n]));
   const standingClass = (t) => (["Ultimate", "Legendary"].includes(t) ? "standing peak"
     : ["Grand-Master", "Renowned", "Master"].includes(t) ? "standing high" : "standing");
@@ -389,14 +522,14 @@
     if (top) {
       $("flagship").replaceChildren(
         el("span", { class: "crown" }, `⚓ Top of ${where}, ${mode === "duel" ? "duels" : "team battles"}`),
-        el("span", {}, Object.assign(pirateLink(top.pirate), { className: "who" })),
+        el("span", {}, Object.assign(pirateLink(top.pirate, top.id), { className: "who" })),
         el("span", { class: "what" }, `${top.rating} · ${top.tier} · ${top.wins}–${top.losses}`)
       );
     }
 
     $("status").hidden = Boolean(data.rows.length);
     $("status").textContent = data.rows.length ? "" :
-      `Nobody is on ${where === "the alliance" ? "the alliance" : `${where}’s`} ${mode === "duel" ? "duel" : "team battle"} ladder yet. Report a result in Discord with /cadesim ${mode}.`;
+      `Nobody is on ${where === "the alliance" ? "the alliance" : `${where}’s`} ${mode === "duel" ? "duel" : "team battle"} ladder yet. Report a result with “Report a match” above, or /cadesim ${mode} in Discord.`;
     $("table-wrap").hidden = !data.rows.length;
     $("caption").textContent = `${data.rows.length} pirate${data.rows.length === 1 ? "" : "s"} ranked in ${mode === "duel" ? "duels" : "team battles"}${data.server ? ` from ${data.server.name}` : " across the alliance"}`;
     renderRows();
@@ -412,19 +545,20 @@
     body.replaceChildren();
     let shown = 0;
     data.rows.forEach((r, n) => {
-      if (q && !r.pirate.toLowerCase().includes(q)) return;
+      if (q && !r.pirate.toLowerCase().includes(q) && !(r.username || "").toLowerCase().includes(q.replace(/^@/, ""))) return;
       shown++;
       const medal = ["🥇", "🥈", "🥉"][n];
       const games = r.wins + r.losses;
       const rate = games ? Math.round((r.wins / games) * 100) : 0;
       const streak = r.streak > 1 ? `${r.streak} wins` : r.streak < -1 ? `${-r.streak} losses` : "–";
       const subParts = [
+        r.username ? `@${r.username}` : null,
         !data.server && r.home ? r.home : null,
         r.provisional ? "provisional" : null,
       ].filter(Boolean);
       body.append(el("tr", { class: n < 3 ? "top" : "" },
         el("td", { class: "pos" }, medal ? el("span", { class: "medal", "aria-label": `${n + 1}` }, medal) : String(n + 1)),
-        el("td", { class: "pirate" }, pirateLink(r.pirate),
+        el("td", { class: "pirate" }, pirateLink(r.pirate, r.id),
           el("span", { class: "sub" },
             el("span", { class: "standing-inline" }, `${r.tier}${subParts.length ? " · " : ""}`),
             subParts.length ? el("span", { class: r.provisional && subParts.length === 1 ? "prov" : "" }, subParts.join(" · ")) : null)),
@@ -449,6 +583,7 @@
         .map((p) => el("span", { class: `chg ${p.change >= 0 ? "w" : "l"}` }, `${p.pirate} ${signed(p.change)}`));
       const meta = el("p", { class: "meta" }, ago(b.at));
       if (!b.rated) meta.append(" · not rated (daily limit)");
+      if (b.proof) meta.append(" · ", el("a", { class: "shot", href: `/api/proof/${b.id}`, target: "_blank", rel: "noopener" }, "📷 screenshot"));
       changes.forEach((c) => meta.append(" · ", c));
       list.append(el("li", {},
         el("p", { class: "line", style: "margin:0" }, el("b", {}, ...names(b.winners)), " beat ", ...names(b.losers)),
@@ -468,6 +603,7 @@
 
   // ----- Pirate page -----
   const pirate = params.get("pirate");
+  const pirateId = params.get("id");
   let profile = null;
   let chartMode = "duel";
   const chartButtons = [...document.querySelectorAll("#chart-modes button")];
@@ -482,10 +618,10 @@
 
   async function loadPirate() {
     showPirateView();
-    $("title").textContent = pirate;
+    $("title").textContent = pirate || "Player";
     $("lede").textContent = "Loading…";
     try {
-      const res = await fetch(`/api/pirate?name=${encodeURIComponent(pirate)}`);
+      const res = await fetch(pirateId ? `/api/pirate?id=${encodeURIComponent(pirateId)}` : `/api/pirate?name=${encodeURIComponent(pirate)}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || `The server answered ${res.status}.`);
       profile = json;
@@ -500,7 +636,7 @@
     const d = profile;
     document.title = `${d.pirate} · Cadesim Ladder`;
     $("title").textContent = d.pirate;
-    $("lede").replaceChildren(d.home ? `Sails for ${d.home} · ` : "", yowebLink(d.pirate));
+    $("lede").replaceChildren(d.username ? `@${d.username} · ` : "", d.home ? `Sails for ${d.home} · ` : "", yowebLink(d.pirate));
     if (d.homeId) $("crumb").href = `?server=${encodeURIComponent(d.homeId)}`;
     $("crumb").textContent = d.home ? `← ${d.home} ladder` : "← Cadesim Ladder";
 
@@ -555,7 +691,8 @@
         el("span", { class: `res ${m.won ? "w" : "l"}` }, m.won ? "W" : "L"),
         vs,
         el("span", { class: `delta ${m.change > 0 ? "w" : m.change < 0 ? "l" : ""}` }, m.change === null ? "not rated" : signed(m.change)),
-        el("span", { class: "when" }, `${m.mode === "duel" ? "Duel" : "Team battle"} · ${ago(m.at)}`)));
+        el("span", { class: "when" }, `${m.mode === "duel" ? "Duel" : "Team battle"} · ${ago(m.at)}`,
+          ...(m.proof ? [" · ", el("a", { class: "shot", href: `/api/proof/${m.id}`, target: "_blank", rel: "noopener" }, "📷 screenshot")] : []))));
     }
   }
 
@@ -615,12 +752,272 @@
     }
   }
 
-  if (pirate) {
+  // ===================== Signed-in features =====================
+  let me = { signedIn: false };
+  const post = (path, body, isForm = false) => fetch(path, {
+    method: "POST",
+    headers: isForm ? { "X-Ladder": "1" } : { "Content-Type": "application/json", "X-Ladder": "1" },
+    body: isForm ? body : JSON.stringify(body),
+  }).then(async (res) => ({ ok: res.ok, data: await res.json().catch(() => ({})) }));
+  const say = (id, text, ok) => { $(id).textContent = text; $(id).className = `msg ${ok ? "ok" : "bad"}`; };
+  const here = () => location.pathname + location.search;
+  const signInLink = (label = "Sign in with Discord") => el("a", { class: "btn-discord", href: `/auth/login?next=${encodeURIComponent(here())}` }, label);
+  const options = (select, list, value) => {
+    select.replaceChildren(...list.map((s) => el("option", { value: s.id }, s.name)));
+    if (value && list.some((s) => s.id === value)) select.value = value;
+  };
+
+  function renderAccount() {
+    const bar = $("account");
+    if (!me.signedIn) { bar.replaceChildren(signInLink()); return; }
+    const who = me.player ? me.player.name : me.user.name;
+    bar.replaceChildren(
+      el("a", { class: "btn-report", href: "?report" }, "Report a match"),
+      el("a", { href: "?me" }, "My matches"),
+      el("span", {}, el("span", { class: "me-name" }, who), ` @${me.user.username}`),
+      el("a", { href: "/auth/logout" }, "Sign out"));
+  }
+
+  // Join panel: shown on any page when signed in but not on the ladder yet
+  function renderJoin() {
+    const show = me.signedIn && !me.player;
+    $("join").hidden = !show;
+    if (!show) return;
+    $("join-user").textContent = `@${me.user.username}`;
+    if (!$("join-name").value) $("join-name").value = me.user.name || "";
+    options($("join-home"), me.servers);
+    if (!me.servers.length) {
+      $("join-home-field").replaceChildren(el("p", { class: "msg bad" }, "You're not in any server that uses the ladder yet. Join your flag's Discord server, then sign in again."));
+      $("join-go").disabled = true;
+    }
+  }
+  $("join-go").addEventListener("click", async () => {
+    const { ok, data } = await post("/api/register", { name: $("join-name").value, home: $("join-home").value });
+    if (!ok) return say("join-msg", data.error || "That didn't work.", false);
+    say("join-msg", `Welcome aboard, ${data.name}!`, true);
+    await loadMe();
+  });
+
+  // ----- Player picker: search by display name or @username -----
+  function picker(container, { label, max, exclude }) {
+    const chosen = [];
+    const id = `pk-${Math.random().toString(36).slice(2, 8)}`;
+    const chips = el("div", { class: "chips" });
+    const input = el("input", { type: "text", id, placeholder: "Type a name or @username", autocomplete: "off", role: "combobox", "aria-expanded": "false", "aria-controls": `${id}-list` });
+    const results = el("ul", { class: "results", id: `${id}-list`, hidden: "" });
+    container.replaceChildren(el("label", { for: id }, label), el("div", { class: "picker" }, chips, input, results));
+    let timer = null, last = [];
+    const paint = () => {
+      chips.replaceChildren(...chosen.map((p, k) => el("span", { class: "chip" }, p.name, p.username ? el("small", {}, `@${p.username}`) : null,
+        Object.assign(el("button", { type: "button", "aria-label": `Remove ${p.name}` }, "×"), { onclick: () => { chosen.splice(k, 1); paint(); } }))));
+      input.hidden = chosen.length >= max;
+    };
+    const close = () => { results.hidden = true; input.setAttribute("aria-expanded", "false"); };
+    const pick = (p) => { if (!chosen.some((c) => c.id === p.id)) chosen.push(p); input.value = ""; close(); paint(); input.focus(); };
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 1) return close();
+      timer = setTimeout(async () => {
+        const res = await fetch(`/api/players?q=${encodeURIComponent(q)}`);
+        const list = res.ok ? await res.json() : [];
+        const taken = new Set([...chosen.map((c) => c.id), ...exclude()]);
+        last = list.filter((p) => !taken.has(p.id));
+        results.replaceChildren(...(last.length ? last.map((p) => el("li", {}, Object.assign(
+          el("button", { type: "button" }, p.name, el("span", { class: "sub" }, [p.username ? `@${p.username}` : "", p.home].filter(Boolean).join(" · "))),
+          { onclick: () => pick(p) }))) : [el("li", { class: "note", style: "padding:0.4rem 0.6rem" }, "No player by that name on the ladder.")]));
+        results.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+      }, 200);
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && last[0]) { e.preventDefault(); pick(last[0]); }
+      if (e.key === "Escape") close();
+      if (e.key === "ArrowDown" && !results.hidden) { e.preventDefault(); results.querySelector("button")?.focus(); }
+    });
+    document.addEventListener("click", (e) => { if (!container.contains(e.target)) close(); });
+    paint();
+    return { get: () => chosen.map((c) => c.id), reset: () => { chosen.length = 0; paint(); } };
+  }
+
+  // ----- Report a match -----
+  let rMode = "duel", rFor = "me", rResult = "won", proofFile = null, sideA = null, sideB = null;
+  const segButtons = (attr, onPick) => document.querySelectorAll(`[${attr}]`).forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    onPick(b.getAttribute(attr));
+  }));
+  segButtons("data-rmode", (v) => { rMode = v; buildSides(); });
+  segButtons("data-rfor", (v) => { rFor = v; buildSides(); });
+  segButtons("data-rres", (v) => { rResult = v; });
+
+  function buildSides() {
+    const managerOf = me.servers.filter((s) => s.manager);
+    $("r-for-field").hidden = !managerOf.length;
+    $("r-server-field").hidden = rFor !== "others";
+    options($("r-server"), managerOf, $("r-server").value);
+    const team = rMode === "team";
+    $("r-won").textContent = team ? "My team won" : "I won";
+    $("r-lost").textContent = team ? "My team lost" : "I lost";
+    $("r-result-field").hidden = rFor === "others";
+    const both = () => [...(sideA?.get() || []), ...(sideB?.get() || [])];
+    const exclude = () => [...both(), ...(rFor === "me" ? [me.user.id] : [])];
+    if (rFor === "others") {
+      sideA = picker($("r-side-a"), { label: team ? "Winning team" : "Winner", max: team ? 4 : 1, exclude });
+      sideB = picker($("r-side-b"), { label: team ? "Losing team" : "Loser", max: team ? 4 : 1, exclude });
+    } else {
+      sideA = team ? picker($("r-side-a"), { label: "Your teammates (you're included)", max: 3, exclude }) : null;
+      if (!team) $("r-side-a").replaceChildren();
+      sideB = picker($("r-side-b"), { label: team ? "The other team" : "Your opponent", max: team ? 4 : 1, exclude });
+    }
+  }
+
+  function setProof(file) {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) return say("r-msg", "The screenshot must be an image (PNG, JPG, WebP or GIF).", false);
+    if (file.size > 8 * 1024 * 1024) return say("r-msg", "The screenshot is too big (8 MB at most).", false);
+    proofFile = file;
+    $("r-preview").src = URL.createObjectURL(file);
+    $("r-preview").hidden = false;
+    $("r-drop-text").textContent = "Screenshot added. Click to change it.";
+    $("r-msg").textContent = "";
+  }
+  const drop = $("r-drop");
+  drop.addEventListener("click", () => $("r-file").click());
+  drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("r-file").click(); } });
+  $("r-file").addEventListener("change", () => setProof($("r-file").files[0]));
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); setProof(e.dataTransfer.files[0]); });
+  document.addEventListener("paste", (e) => {
+    if ($("report-view").hidden) return;
+    const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+    if (item) setProof(item.getAsFile());
+  });
+
+  $("r-go").addEventListener("click", async () => {
+    const form = new FormData();
+    form.set("mode", rMode);
+    let winners, losers;
+    if (rFor === "others") {
+      winners = sideA.get(); losers = sideB.get();
+      form.set("server", $("r-server").value);
+    } else {
+      const mine = [me.user.id, ...(sideA ? sideA.get() : [])];
+      const theirs = sideB.get();
+      [winners, losers] = rResult === "won" ? [mine, theirs] : [theirs, mine];
+    }
+    if (!winners.length || !losers.length) return say("r-msg", rMode === "duel" ? "Pick your opponent." : "Pick the players on both teams.", false);
+    if (!proofFile) return say("r-msg", "Add the screenshot of the Cadesim result.", false);
+    form.set("winners", winners.join(","));
+    form.set("losers", losers.join(","));
+    form.set("proof", proofFile);
+    $("r-go").disabled = true;
+    say("r-msg", "Posting…", true);
+    const { ok, data } = await post("/api/report", form, true);
+    $("r-go").disabled = false;
+    if (!ok) return say("r-msg", data.error || "That didn't work.", false);
+    say("r-msg", `Match #${data.id} reported and posted in the ladder channel. It counts in ${data.hours} hours unless someone disputes it.`, true);
+    proofFile = null; $("r-preview").hidden = true; $("r-drop-text").replaceChildren(el("strong", {}, "Click to choose"), ", drag it here, or paste it (Ctrl+V)");
+    sideA?.reset(); sideB?.reset();
+  });
+
+  // ----- My matches, profile, manager tools -----
+  async function loadMine() {
+    const res = await fetch("/api/my-matches");
+    const list = res.ok ? await res.json() : [];
+    const ul = $("mine");
+    ul.replaceChildren();
+    $("mine-none").hidden = list.length > 0;
+    const hoursLeft = (t) => Math.max(1, Math.round((t - Date.now()) / 3600000));
+    for (const m of list) {
+      const acts = el("div", { class: "acts" });
+      const act = (label, action, cls = "secondary") => Object.assign(el("button", { type: "button", class: cls }, label), {
+        onclick: async () => {
+          if (action === "cancel" && !confirm(`Cancel match #${m.id}?`)) return;
+          const { ok, data } = await post(`/api/match/${m.id}/${action}`, {});
+          if (!ok) alert(data.error || "That didn't work.");
+          loadMine();
+        },
+      });
+      if (m.canConfirm) acts.append(act(m.status === "disputed" ? "Settle as reported" : "Confirm", "confirm"));
+      if (m.canDispute) acts.append(act("Dispute", "dispute", "secondary danger"));
+      if (m.canCancel) acts.append(act("Cancel", "cancel"));
+      if (m.proof) acts.append(el("a", { class: "shot", href: `/api/proof/${m.id}`, target: "_blank", rel: "noopener", style: "align-self:center" }, "📷 screenshot"));
+      ul.append(el("li", {},
+        el("p", { class: "line", style: "margin:0" }, el("b", {}, m.winners.join(", ")), " beat ", m.losers.join(", "),
+          m.status === "disputed" ? el("span", { class: "tag disputed" }, "disputed") : null),
+        el("p", { class: "meta" }, `#${m.id} · ${m.mode === "duel" ? "Duel" : "Team battle"} · ${m.reportedByMe ? "you reported it" : "reported " + ago(m.reportedAt)}` +
+          (m.mine ? "" : " · a dispute in a server you manage") +
+          (m.status === "pending" ? ` · counts in about ${hoursLeft(m.countsAt)} h unless disputed` : " · waiting for a server manager")),
+        acts));
+    }
+  }
+  function renderProfile() {
+    $("profile").hidden = !me.player;
+    if (me.player) {
+      if (document.activeElement !== $("pf-name")) $("pf-name").value = me.player.name;
+      $("pf-user").textContent = `Your Discord account: @${me.user.username}`;
+      const servers = me.servers.some((s) => s.id === me.player.home) ? me.servers : [{ id: me.player.home, name: me.player.homeName || "Your server" }, ...me.servers];
+      options($("pf-home"), servers, me.player.home);
+      $("pf-page").href = `?id=${me.user.id}`;
+    }
+    const managerOf = me.servers.filter((s) => s.manager);
+    $("admin").hidden = !managerOf.length;
+    options($("ad-server"), managerOf, $("ad-server").value);
+  }
+  $("pf-go").addEventListener("click", async () => {
+    const { ok, data } = await post("/api/register", { name: $("pf-name").value, home: $("pf-home").value });
+    say("pf-msg", ok ? "Saved." : data.error || "That didn't work.", ok);
+    if (ok) loadMe();
+  });
+  $("ad-go").addEventListener("click", async () => {
+    const { ok, data } = await post("/api/admin/register", { discord_id: $("ad-id").value, name: $("ad-name").value, server: $("ad-server").value });
+    if (!ok) return say("ad-msg", data.error || "That didn't work.", false);
+    say("ad-msg", `${data.name} (@${data.username}) is on the ladder.`, true);
+    $("ad-id").value = ""; $("ad-name").value = "";
+  });
+
+  async function loadMe() {
+    try {
+      me = await (await fetch("/api/me")).json();
+    } catch {
+      me = { signedIn: false };
+    }
+    renderAccount();
+    renderJoin();
+    if (view === "report" && me.signedIn) buildSides();
+    if (view === "me" && me.signedIn) { renderProfile(); loadMine(); }
+  }
+
+  // ===================== Which page =====================
+  const view = params.has("report") ? "report" : params.has("me") ? "me" : (pirate || pirateId) ? "pirate" : "ladder";
+  function showOnly(id, title, lede) {
+    $("ladder-view").hidden = true;
+    $("controls").hidden = true;
+    $("crumb").hidden = false;
+    $(id).hidden = false;
+    $("title").textContent = title;
+    $("lede").textContent = lede;
+    document.title = `${title} · Cadesim Ladder`;
+  }
+  if (view === "pirate") {
     loadPirate();
+  } else if (view === "report" || view === "me") {
+    const title = view === "report" ? "Report a match" : "My matches";
+    showOnly(view === "report" ? "report-view" : "me-view", title, view === "report" ? "Duels and team battles, with a screenshot" : "Confirm, dispute, and your profile");
+    loadMe().then(() => {
+      if (!me.signedIn) {
+        $(view === "report" ? "report-view" : "me-view").replaceChildren(el("section", { class: "panel" },
+          el("h2", {}, "Sign in first"), el("p", { class: "note" }, "Sign in with your Discord account to report matches and see yours. Nothing is posted for you."), signInLink()));
+      } else if (!me.player) {
+        $(view === "report" ? "report-view" : "me-view").hidden = view === "report";
+      }
+    });
   } else {
     load();
     setInterval(load, 2 * 60 * 1000);
   }
+  if (view === "ladder" || view === "pirate") loadMe();
 })();
 </script>
 </body>
