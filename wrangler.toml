@@ -22,7 +22,7 @@ database_id = "3c458ca7-b6ff-4e0f-91a2-ccd0258cb8d2"
 # Discord Developer Portal > your app > General Information > Public Key
 # Ladder admins: Discord user IDs (comma-separated) who can see the whole activity log on the
 # website. Server managers always see their own servers' activity.
-LADDER_ADMINS = "198566862127235082"
+LADDER_ADMINS = ""
 
 DISCORD_PUBLIC_KEY = "89d6e86338d078a5998e4e53eb1638029bf646497374deb870977fcc96ea3d2b"
 
