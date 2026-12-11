@@ -1,7 +1,7 @@
 // The slash commands. If you change anything here, raise COMMANDS_VERSION by one
 // so the bot sends the new version to Discord (it checks every 5 minutes).
 
-export const COMMANDS_VERSION = "3";
+export const COMMANDS_VERSION = "4";
 
 const GUILD_ONLY = { contexts: [0], integration_types: [0] }; // servers only, not DMs
 const MANAGERS_ONLY = String(1 << 5); // only shown to people who can Manage Server
@@ -43,6 +43,8 @@ export const COMMANDS = [
           player("opponent2", "Someone on the other team"),
           player("opponent3", "Someone on the other team"),
           player("opponent4", "Someone on the other team"),
+          { type: 4, name: "my_bots", description: "Cadesim bots that filled empty places on your team", min_value: 0, max_value: 3 },
+          { type: 4, name: "their_bots", description: "Cadesim bots that filled empty places on their team", min_value: 0, max_value: 3 },
           proof,
         ] },
       { type: 1, name: "ladder", description: "Show the leaderboard",

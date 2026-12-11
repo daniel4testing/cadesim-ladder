@@ -30,7 +30,7 @@ export async function ladderData(env, mode, server) {
      ORDER BY r.rating DESC, r.games DESC LIMIT ${MAX_ROWS}`, mode, ...(server ? [server] : []));
 
   const matches = await all(env,
-    `SELECT x.id, x.settled_at AS at, x.rated, x.proof_message FROM matches x
+    `SELECT x.id, x.settled_at AS at, x.rated, x.proof_message, x.bots_w, x.bots_l FROM matches x
      WHERE x.status = 'confirmed' AND x.mode = ?
      ${server ? `AND EXISTS (SELECT 1 FROM match_players mp JOIN players p ON p.user_id = mp.user_id
                              WHERE mp.match_id = x.id AND p.home_guild = ?)` : ""}
@@ -55,7 +55,7 @@ export async function ladderData(env, mode, server) {
       streak: r.streak,
       provisional: r.games < PROVISIONAL_GAMES,
     })),
-    recent: matches.map((m) => ({ id: m.id, at: m.at, rated: Boolean(m.rated), proof: Boolean(m.proof_message), winners: side(m, "W"), losers: side(m, "L") })),
+    recent: matches.map((m) => ({ id: m.id, at: m.at, rated: Boolean(m.rated), proof: Boolean(m.proof_message), winners: side(m, "W"), losers: side(m, "L"), botsW: m.bots_w || 0, botsL: m.bots_l || 0 })),
     tiers: tiers(),
     updated: new Date().toISOString(),
   };
@@ -84,7 +84,7 @@ export async function pirateData(env, { id, name }) {
 
   // Their matches, newest first
   const mine = await all(env,
-    `SELECT x.id, x.mode, x.settled_at AS at, x.rated, x.proof_message, mp.side, mp.before_rating, mp.after_rating
+    `SELECT x.id, x.mode, x.settled_at AS at, x.rated, x.proof_message, x.bots_w, x.bots_l, mp.side, mp.before_rating, mp.after_rating
      FROM matches x JOIN match_players mp ON mp.match_id = x.id AND mp.user_id = ?
      WHERE x.status = 'confirmed' ORDER BY x.settled_at DESC, x.id DESC`, p.user_id);
   const recentIds = mine.slice(0, HISTORY).map((m) => m.id);
@@ -96,6 +96,8 @@ export async function pirateData(env, { id, name }) {
     const opp = others(m, false);
     return {
       id: m.id, at: m.at, mode: m.mode, won: m.side === "W", rated: Boolean(m.rated), proof: Boolean(m.proof_message),
+      // Cadesim bots on this player's team, and on the other team
+      botsWith: (m.side === "W" ? m.bots_w : m.bots_l) || 0, botsAgainst: (m.side === "W" ? m.bots_l : m.bots_w) || 0,
       change: m.rated ? m.after_rating - m.before_rating : null, after: m.after_rating,
       teammates: others(m, true).map(link), opponents: opp.map(link), opponentRating: avg(opp),
     };

@@ -20,6 +20,10 @@ const QUEUE_MINUTES = 60; // a "looking for a duel" post stays open this long
 const WEEKLY_DAY = 1; // Monday (0 = Sunday)
 const WEEKLY_HOUR_UTC = 17; // the weekly post goes out from this hour (UTC)
 const LADDER_SIZE = 10;
+// Cadesim fills empty places in a team battle with bots. A bot counts towards its team's strength
+// at this rating, but isn't a player: it has no rating of its own and isn't on the ladder.
+export const BOT_RATING = 900;
+export const MAX_TEAM = 4;
 
 // Rank names from Puzzle Pirates' own standings
 export const TIERS = [
@@ -477,9 +481,15 @@ async function report(i, env, mode, opts, ctx) {
   if (proof?.error) return privately(proof.error);
 
   if (new Set(everyone).size !== everyone.length) return privately("Each pirate can only be in the match once (and you're already on your own team).");
+  const myBots = mode === "team" ? Math.max(0, Math.min(3, Number(opts.my_bots) || 0)) : 0;
+  const theirBots = mode === "team" ? Math.max(0, Math.min(3, Number(opts.their_bots) || 0)) : 0;
   if (mode === "team") {
-    if (mine.length === 1 && theirs.length === 1) return privately("That's a duel. Use `/cadesim duel` for 1v1 fights.");
-    if (mine.length !== theirs.length) return privately(`Teams need the same number of players for a rated battle (you have ${mine.length} vs ${theirs.length}).`);
+    const a = mine.length + myBots, b = theirs.length + theirBots;
+    if (a === 1 && b === 1) return privately("That's a duel. Use `/cadesim duel` for 1v1 fights.");
+    if (a !== b) {
+      return privately(`The teams don't match: ${a} ships vs ${b}. If Cadesim gave a team a bot for a missing player, add it with \`my_bots\` or \`their_bots\`.`);
+    }
+    if (a > MAX_TEAM) return privately(`Teams can have up to ${MAX_TEAM} ships each, bots included.`);
   }
   // Everyone must be registered, so they're the same pirate in every server
   const missing = await notRegistered(env, everyone);
@@ -487,21 +497,22 @@ async function report(i, env, mode, opts, ctx) {
 
   const won = opts.result === "won";
   const m = await createMatch(env, { mode, guild: i.guild_id, channel: i.channel_id, reporter: me,
-    winners: won ? mine : theirs, losers: won ? theirs : mine, confirmers: theirs, source: "discord", ctx });
+    winners: won ? mine : theirs, losers: won ? theirs : mine, confirmers: theirs, source: "discord", ctx,
+    bots: won ? { w: myBots, l: theirBots } : { w: theirBots, l: myBots } });
   if (proof) ctx?.waitUntil(attachProof(env, m.id, i.channel_id, proof));
   return message(m.content + (proof ? "\n📎 The screenshot follows below." : ""), { ping: theirs, components: m.components });
 }
 
-export async function createMatch(env, { mode, guild, channel, reporter, winners, losers, confirmers, source = "discord", ctx }) {
+export async function createMatch(env, { mode, guild, channel, reporter, winners, losers, confirmers, source = "discord", ctx, bots = { w: 0, l: 0 } }) {
   const id = (await run(env,
-    "INSERT INTO matches (mode, guild_id, channel_id, reporter, status, reported_at, source) VALUES (?, ?, ?, ?, 'pending', ?, ?)",
-    mode, guild, channel, reporter, Date.now(), source)).meta.last_row_id;
+    "INSERT INTO matches (mode, guild_id, channel_id, reporter, status, reported_at, source, bots_w, bots_l) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?)",
+    mode, guild, channel, reporter, Date.now(), source, bots.w || 0, bots.l || 0)).meta.last_row_id;
   const everyone = [...winners, ...losers];
   await env.DB.batch(everyone.map((uid) => stmt(env,
     "INSERT INTO match_players (match_id, user_id, side, confirmer) VALUES (?, ?, ?, ?)",
     id, uid, winners.includes(uid) ? "W" : "L", confirmers.includes(uid) ? 1 : 0)));
   const names = await pirates(env, [...everyone, reporter]);
-  const summary = `${plain(names, winners)} beat ${plain(names, losers)}`;
+  const summary = `${plain(names, winners, bots.w)} beat ${plain(names, losers, bots.l)}`;
   await logActivity(env, { actor: reporter, action: "match.reported", match: id, guild,
     detail: `${MODE_NAME[mode]}: ${summary} (${SOURCE_NAME[source] || source})` });
   const note = dmResult(env, id, confirmers.filter((u) => u !== reporter), names[reporter] || "someone", summary);
@@ -510,7 +521,7 @@ export async function createMatch(env, { mode, guild, channel, reporter, winners
     id,
     content: [
       `⚔️ **Match #${id}** · ${MODE_NAME[mode]}`,
-      `${list(names, winners)} beat ${list(names, losers)}`,
+      `${list(names, winners, bots.w)} beat ${list(names, losers, bots.l)}`,
       `${confirmers.map((u) => `<@${u}>`).join(", ")}, please confirm or dispute. It counts automatically in ${AUTO_CONFIRM_HOURS} hours unless disputed.`,
     ].join("\n"),
     components: [row(btn("Confirm", `cs:ok:${id}`, 3), btn("Dispute", `cs:no:${id}`, 4), btn("Cancel", `cs:x:${id}`, 2))],
@@ -548,7 +559,7 @@ async function button(i, env, ctx) {
     await logActivity(env, { actor: user, action: "match.disputed", match: id, guild: match.guild_id, detail: "Discord" });
     const names = await pirates(env, players.map((p) => p.user_id));
     return update(`⚠️ **Match #${id}** · ${MODE_NAME[match.mode]} · disputed by <@${user}>\n` +
-      `Reported: ${list(names, side(players, "W"))} beat ${list(names, side(players, "L"))}\n` +
+      `Reported: ${list(names, side(players, "W"), match.bots_w)} beat ${list(names, side(players, "L"), match.bots_l)}\n` +
       `A server manager can settle it with \`/cadesim resolve match:${id}\`.`);
   }
   if (action === "x") {
@@ -731,15 +742,17 @@ export async function settle(env, match, players) {
     { user_id: id, mode: match.mode, rating: START_RATING, wins: 0, losses: 0, games: 0, streak: 0 }]));
 
   // No farming: only the first few games a day between the same players change ratings
-  const lineup = [...ids].sort().join(",");
+  const bw = match.bots_w || 0, bl = match.bots_l || 0;
+  const lineup = [...ids].sort().join(",") + (bw || bl ? `+bots${bw}:${bl}` : "");
   const day = new Date(now).toISOString().slice(0, 10);
   const today = await one(env,
     "SELECT COUNT(*) AS n FROM matches WHERE status = 'confirmed' AND rated = 1 AND mode = ? AND lineup = ? AND day = ?",
     match.mode, lineup, day);
   const rated = today.n < DAILY_RATED_LIMIT;
 
-  const avg = (list) => list.reduce((sum, id) => sum + r[id].rating, 0) / list.length;
-  const expectedWin = 1 / (1 + 10 ** ((avg(losers) - avg(winners)) / 400));
+  // A team's strength is its average rating, a Cadesim bot counting as BOT_RATING
+  const avg = (team, bots) => (team.reduce((sum, id) => sum + r[id].rating, 0) + bots * BOT_RATING) / (team.length + bots);
+  const expectedWin = 1 / (1 + 10 ** ((avg(losers, bl) - avg(winners, bw)) / 400));
   const changes = {};
   for (const [list, score] of [[winners, 1], [losers, 0]]) {
     for (const id of list) {
@@ -769,7 +782,7 @@ export async function settle(env, match, players) {
   ]);
 
   const names = await pirates(env, ids);
-  const lines = [`${list(names, winners)} beat ${list(names, losers)}`];
+  const lines = [`${list(names, winners, bw)} beat ${list(names, losers, bl)}`];
   if (!rated) {
     lines.push(`*Not rated: these pirates already played ${DAILY_RATED_LIMIT} rated games together today. It still counts as a win and a loss.*`);
   } else {
@@ -898,9 +911,12 @@ export async function pirates(env, ids) {
 }
 
 export const side = (players, s) => players.filter((p) => p.side === s).map((p) => p.user_id);
-const plain = (names, ids) => ids.map((id) => names[id] || "someone").join(", ");
+const plain = (names, ids, bots = 0) => [...ids.map((id) => names[id] || "someone"), ...(bots > 0 ? [botsLabel(bots)] : [])].join(", ");
 const SOURCE_NAME = { discord: "Discord", admin: "a manager, Discord", site: "website", "site-admin": "a manager, website", challenge: "challenge, Discord" };
-export const list = (names, ids) => ids.map((id) => `**${md(names[id] || "someone")}**`).join(", ");
+/** "🤖 Cadesim bot" / "2 🤖 Cadesim bots" */
+export const botsLabel = (n) => (n > 0 ? (n === 1 ? "🤖 Cadesim bot" : `${n} 🤖 Cadesim bots`) : "");
+export const list = (names, ids, bots = 0) =>
+  [...ids.map((id) => `**${md(names[id] || "someone")}**`), ...(bots > 0 ? [botsLabel(bots)] : [])].join(", ");
 export const md = (s) => String(s).replace(/([*_~`|\\[\]])/g, "\\$1");
 const clip = (s) => (String(s).length > 30 ? String(s).slice(0, 29) + "…" : String(s));
 const row = (...components) => ({ type: 1, components });

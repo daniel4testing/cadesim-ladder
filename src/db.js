@@ -106,6 +106,9 @@ export async function ensureSchema(env) {
     "ALTER TABLE players ADD COLUMN dm_results INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE challenges ADD COLUMN message_id TEXT",
     "ALTER TABLE challenges ADD COLUMN source TEXT",
+    // 2026-12: Cadesim bots filling empty places in team battles (how many on each side)
+    "ALTER TABLE matches ADD COLUMN bots_w INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE matches ADD COLUMN bots_l INTEGER NOT NULL DEFAULT 0",
   ]) {
     try {
       await env.DB.prepare(sql).run();

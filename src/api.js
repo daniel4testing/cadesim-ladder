@@ -6,7 +6,7 @@ import { api, PROOF_TYPES, PROOF_MAX_BYTES, linkExpiry } from "./discord.js";
 import { readSession } from "./auth.js";
 import {
   savePlayer, searchPlayers, cleanName, NAME_HELP, createMatch, saveProof, notRegistered, claim, settle,
-  pirates, side, list, md, MODE_NAME, AUTO_CONFIRM_HOURS, openChallenge, challengeMessage, resultButtons,
+  pirates, side, list, md, MODE_NAME, AUTO_CONFIRM_HOURS, MAX_TEAM, botsLabel, openChallenge, challengeMessage, resultButtons,
   dmChallenge, CHALLENGE_HOURS,
 } from "./ladder.js";
 
@@ -106,10 +106,15 @@ async function report(request, env, session) {
   if (!winners.length || !losers.length) return fail("Pick the players on both sides.");
   if (new Set(everyone).size !== everyone.length) return fail("Each player can only be in the match once.");
   if (mode === "duel" && (winners.length !== 1 || losers.length !== 1)) return fail("A duel is one player against one.");
+  // Cadesim bots that filled empty places (team battles only)
+  const bots = mode === "team"
+    ? { w: Math.max(0, Math.min(3, Number(form.get("bots_w")) || 0)), l: Math.max(0, Math.min(3, Number(form.get("bots_l")) || 0)) }
+    : { w: 0, l: 0 };
   if (mode === "team") {
-    if (winners.length < 2) return fail("A team battle needs at least two players a side. For 1v1, report a duel.");
-    if (winners.length !== losers.length) return fail(`Both teams need the same number of players (${winners.length} vs ${losers.length}).`);
-    if (winners.length > 4) return fail("Teams can have up to 4 players.");
+    const a = winners.length + bots.w, b = losers.length + bots.l;
+    if (a !== b) return fail(`The teams don't match: ${a} ships vs ${b}. If Cadesim gave a team a bot for a missing player, add a Cadesim bot to that team.`);
+    if (a < 2) return fail("A team battle needs at least two ships a side. For 1v1, report a duel.");
+    if (a > MAX_TEAM) return fail(`Teams can have up to ${MAX_TEAM} ships each, bots included.`);
   }
   const missing = await notRegistered(env, everyone);
   if (missing.length) return fail("Some of those players aren't on the ladder. Pick players from the search list.");
@@ -127,7 +132,7 @@ async function report(request, env, session) {
 
   const confirmers = playing ? (winners.includes(session.uid) ? losers : winners) : everyone;
   const m = await createMatch(env, { mode, guild: g.guild_id, channel: g.channel_id, reporter: session.uid,
-    winners, losers, confirmers, source: playing ? "site" : "site-admin", ctx: null });
+    winners, losers, confirmers, source: playing ? "site" : "site-admin", ctx: null, bots });
   const content = `${m.content}\n🌐 Reported on the website by <@${session.uid}>${playing ? "" : " (server manager, for the players)"} · screenshot below`;
   try {
     await saveProof(env, m.id, g.channel_id, { bytes: new Uint8Array(await file.arrayBuffer()), name: `match-${m.id}.${PROOF_TYPES[type]}`, type },
@@ -165,8 +170,8 @@ async function myMatches(env, session) {
     return {
       id: m.id, mode: m.mode, status: m.status, reportedAt: m.reported_at,
       countsAt: m.reported_at + AUTO_CONFIRM_HOURS * 3600000,
-      winners: side(ps, "W").map((u) => names[u] || "someone"),
-      losers: side(ps, "L").map((u) => names[u] || "someone"),
+      winners: [...side(ps, "W").map((u) => names[u] || "someone"), ...(m.bots_w ? [botsLabel(m.bots_w)] : [])],
+      losers: [...side(ps, "L").map((u) => names[u] || "someone"), ...(m.bots_l ? [botsLabel(m.bots_l)] : [])],
       proof: Boolean(m.proof_message),
       canConfirm: (confirmer && m.status === "pending") || manager,
       canDispute: confirmer && m.status === "pending",
@@ -199,7 +204,7 @@ async function matchAction(env, session, id, action) {
     await logActivity(env, { actor: session.uid, action: "match.disputed", match: id, guild: match.guild_id, detail: "website" });
     const names = await pirates(env, players.map((p) => p.user_id));
     note = `⚠️ **Match #${id}** · ${MODE_NAME[match.mode]} · disputed by <@${session.uid}> on the website\n` +
-      `Reported: ${list(names, side(players, "W"))} beat ${list(names, side(players, "L"))}\n` +
+      `Reported: ${list(names, side(players, "W"), match.bots_w)} beat ${list(names, side(players, "L"), match.bots_l)}\n` +
       `A server manager can settle it with \`/cadesim resolve match:${id}\`.`;
   } else {
     if (match.reporter !== session.uid && !manager) return fail("Only the person who reported it (or a server manager) can cancel it.", 403);
