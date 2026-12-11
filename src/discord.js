@@ -83,3 +83,18 @@ export function linkExpiry(url) {
     return Date.now();
   }
 }
+
+/**
+ * Sends someone a direct message from the bot. Only works if they share a server with the bot and
+ * allow DMs from server members; returns false (quietly) when Discord refuses.
+ */
+export async function dm(env, userId, payload) {
+  try {
+    const channel = await api(env, "/users/@me/channels", "POST", { recipient_id: userId });
+    await api(env, `/channels/${channel.id}/messages`, "POST", { allowed_mentions: { parse: [] }, ...payload });
+    return true;
+  } catch (err) {
+    console.log(`Couldn't DM ${userId} (they may not allow DMs):`, err.message.slice(0, 160));
+    return false;
+  }
+}

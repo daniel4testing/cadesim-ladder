@@ -84,7 +84,7 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       try {
         await ensureSchema(env);
-        return await handleApi(request, env, url);
+        return await handleApi(request, env, url, ctx);
       } catch (err) {
         console.error("Website action failed:", err);
         return json({ error: "Something went wrong just now. Please try again." }, 502);

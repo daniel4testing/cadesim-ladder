@@ -69,6 +69,18 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS matches_by_settled ON matches (status, settled_at)`,
   `CREATE INDEX IF NOT EXISTS match_players_by_user ON match_players (user_id)`,
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
+  // The activity log: who joined, renamed, reported, confirmed, disputed, challenged…
+  // guild_id is the server the entry belongs to (for managers' view of their own servers).
+  `CREATE TABLE IF NOT EXISTS activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    actor TEXT,
+    action TEXT NOT NULL,
+    target TEXT,
+    match_id INTEGER,
+    guild_id TEXT,
+    detail TEXT)`,
+  `CREATE INDEX IF NOT EXISTS activity_by_guild ON activity (guild_id, id)`,
 ];
 
 let ready = false;
@@ -89,6 +101,11 @@ export async function ensureSchema(env) {
     "ALTER TABLE matches ADD COLUMN proof_url TEXT",
     "ALTER TABLE matches ADD COLUMN proof_expires INTEGER",
     "CREATE INDEX IF NOT EXISTS players_by_username ON players (username)",
+    // 2026-12: Discord DMs (opt-in), and where a challenge was posted so the website can update it
+    "ALTER TABLE players ADD COLUMN dm_challenges INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE players ADD COLUMN dm_results INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE challenges ADD COLUMN message_id TEXT",
+    "ALTER TABLE challenges ADD COLUMN source TEXT",
   ]) {
     try {
       await env.DB.prepare(sql).run();
@@ -113,3 +130,16 @@ export const one = (env, sql, ...args) => env.DB.prepare(sql).bind(...args).firs
 export const run = (env, sql, ...args) => env.DB.prepare(sql).bind(...args).run();
 export const stmt = (env, sql, ...args) => env.DB.prepare(sql).bind(...args);
 export const marks = (list) => list.map(() => "?").join(",");
+
+/**
+ * Adds an entry to the activity log. Never fails the action it records: a logging problem is only
+ * written to the Worker's logs.
+ */
+export async function logActivity(env, { actor = null, action, target = null, match = null, guild = null, detail = null }) {
+  try {
+    await env.DB.prepare("INSERT INTO activity (at, actor, action, target, match_id, guild_id, detail) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(Date.now(), actor, action, target, match, guild, detail == null ? null : String(detail).slice(0, 300)).run();
+  } catch (err) {
+    console.error("Couldn't write to the activity log:", err.message);
+  }
+}
