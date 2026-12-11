@@ -249,6 +249,17 @@
   .tag { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 3px; border: 1px solid var(--line); margin-left: 0.4rem; }
   .tag.disputed { border-color: var(--signal); color: var(--signal); }
   .shot { font-size: 0.88rem; }
+  .check { display: flex; align-items: flex-start; gap: 0.55rem; font-weight: 400 !important; }
+  .check input { width: 1.1rem; height: 1.1rem; margin-top: 0.2rem; accent-color: var(--brass); }
+  .newcomer { margin: 1.25rem 0 0; padding: 0.7rem 0.9rem; border-left: 3px solid var(--brass); background: var(--paper); }
+  .newcomer a { font-weight: 700; }
+  .challenge-btn { margin-top: 1rem; }
+  .log { list-style: none; margin: 0; padding: 0; }
+  .log li { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.15rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .log .when { color: var(--muted); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+  .log .what b { font-weight: 600; }
+  .log .detail { grid-column: 2; color: var(--muted); font-size: 0.9rem; }
+  @media (max-width: 36rem) { .log li { grid-template-columns: 1fr; } .log .detail { grid-column: 1; } }
   footer { border-top: 1px solid var(--line); padding: 1.25rem 0 2rem; font-size: 0.9rem; color: var(--muted); }
 
   @media (max-width: 44rem) {
@@ -321,6 +332,7 @@
  </section>
 
  <div id="ladder-view">
+  <p class="newcomer" id="newcomer" hidden>New here? <a id="newcomer-link" href="/auth/login">Join or sign in with Discord</a> to play on the ladder, report matches and challenge people.</p>
   <p class="flagship" id="flagship" hidden></p>
   <p class="status" id="status">Reading the ladder…</p>
 
@@ -352,7 +364,7 @@
     <section aria-labelledby="guide-title">
       <h2 id="guide-title">Ranks</h2>
       <ul class="guide" id="guide"></ul>
-      <p class="note">Everyone starts at 1050. Beating a stronger opponent earns more points. Pirates are marked <i>provisional</i> until they’ve played 5 games. Join by signing in with Discord above, or with <code>/cadesim register</code> in Discord.</p>
+      <p class="note">Everyone starts at 1050. Beating a stronger opponent earns more points. Pirates are marked <i>provisional</i> until they’ve played 5 games. Join with “Join or sign in with Discord” at the top, or with <code>/cadesim register</code> in Discord.</p>
     </section>
   </div>
  </div>
@@ -386,22 +398,38 @@
 
  <!-- My matches, my profile, and manager tools -->
  <div id="me-view" hidden>
+   <section class="panel" id="profile" hidden aria-labelledby="profile-title">
+     <h2 id="profile-title">Your profile</h2>
+     <p class="note">Change the name everyone sees on the ladder, or your home server.</p>
+     <div class="form">
+       <div><label for="pf-name">Display name</label><input id="pf-name" type="text" maxlength="24" autocomplete="off"><p class="hint" id="pf-user"></p></div>
+       <div><label for="pf-home">Home server</label><select id="pf-home"></select></div>
+       <div><button type="button" class="secondary" id="pf-go">Save</button> <a id="pf-page" href="#">See my ladder page</a><p class="msg" id="pf-msg" role="status"></p></div>
+       <fieldset style="border:0;padding:0;margin:0"><legend class="label">Discord DMs from the ladder bot</legend>
+         <label class="check"><input type="checkbox" id="dm-challenges"> <span>When someone challenges me, and when my challenges are answered</span></label>
+         <label class="check" style="margin-top:0.4rem"><input type="checkbox" id="dm-results"> <span>When someone reports a result involving me (to confirm or dispute it)</span></label>
+         <p class="hint">Off unless you turn them on. Discord only delivers them if you allow DMs from members of a server the bot is in (Privacy settings for that server). Challenges and results are always posted in the ladder channel too.</p>
+         <p class="msg" id="dm-msg" role="status"></p></fieldset>
+     </div>
+   </section>
+   <section class="panel" id="challenges" hidden aria-labelledby="ch-title">
+     <h2 id="ch-title">Challenges</h2>
+     <ul class="pending" id="ch-list"></ul>
+     <p class="note" id="ch-none" hidden>No open challenges.</p>
+     <div class="form" style="margin-top:0.6rem">
+       <div id="ch-picker"></div>
+       <div><button type="button" class="secondary" id="ch-go">Send challenge</button><p class="msg" id="ch-msg" role="status"></p>
+         <p class="hint">It's posted in your home server's ladder channel, pinging them, with Accept / Decline. Open for 24 hours.</p></div>
+     </div>
+   </section>
    <section class="panel" aria-labelledby="mine-title">
      <h2 id="mine-title">My matches waiting</h2>
      <p class="note">Results you reported or played in that haven't counted yet. Server managers also see disputes to settle here.</p>
      <ul class="pending" id="mine"></ul>
      <p class="note" id="mine-none" hidden>Nothing waiting. <a href="?report">Report a match</a></p>
    </section>
-   <section class="panel" id="profile" hidden aria-labelledby="profile-title">
-     <h2 id="profile-title">Your profile</h2>
-     <div class="form">
-       <div><label for="pf-name">Display name</label><input id="pf-name" type="text" maxlength="24" autocomplete="off"><p class="hint" id="pf-user"></p></div>
-       <div><label for="pf-home">Home server</label><select id="pf-home"></select></div>
-       <div><button type="button" class="secondary" id="pf-go">Save</button> <a id="pf-page" href="#">See my ladder page</a><p class="msg" id="pf-msg" role="status"></p></div>
-     </div>
-   </section>
    <section class="panel" id="admin" hidden aria-labelledby="admin-title">
-     <h2 id="admin-title">Register a player (server managers)</h2>
+     <h2 id="admin-title">Manage players: add someone to the ladder</h2>
      <p class="note">For someone who hasn't joined yet. In Discord, turn on Developer Mode (Settings › Advanced), then right-click them › <b>Copy User ID</b>. They can change their display name later.</p>
      <div class="form">
        <div><label for="ad-id">Discord user ID</label><input id="ad-id" type="text" inputmode="numeric" maxlength="20" placeholder="e.g. 123456789012345678" autocomplete="off"></div>
@@ -412,7 +440,21 @@
    </section>
  </div>
 
+ <!-- Activity log (server managers and ladder admins) -->
+ <div id="log-view" hidden>
+   <section class="panel" aria-labelledby="log-title">
+     <h2 id="log-title">Activity log</h2>
+     <p class="note" id="log-scope"></p>
+     <div class="form" style="margin:0.5rem 0 0.75rem"><div><label for="log-server">Server</label><select id="log-server"></select></div></div>
+     <ul class="log" id="log"></ul>
+     <p class="note" id="log-none" hidden>Nothing logged yet.</p>
+     <button type="button" class="secondary" id="log-more" hidden>Load older entries</button>
+   </section>
+ </div>
+
  <div id="pirate-view" hidden>
+  <button type="button" class="primary challenge-btn" id="challenge-btn" hidden>⚔️ Challenge to a duel</button>
+  <p class="msg" id="challenge-msg" role="status"></p>
   <div class="cards" id="cards"></div>
 
   <section class="chart-box" id="chart-box" aria-labelledby="chart-title">
@@ -761,7 +803,7 @@
   }).then(async (res) => ({ ok: res.ok, data: await res.json().catch(() => ({})) }));
   const say = (id, text, ok) => { $(id).textContent = text; $(id).className = `msg ${ok ? "ok" : "bad"}`; };
   const here = () => location.pathname + location.search;
-  const signInLink = (label = "Sign in with Discord") => el("a", { class: "btn-discord", href: `/auth/login?next=${encodeURIComponent(here())}` }, label);
+  const signInLink = (label = "Join or sign in with Discord") => el("a", { class: "btn-discord", href: `/auth/login?next=${encodeURIComponent(here())}` }, label);
   const options = (select, list, value) => {
     select.replaceChildren(...list.map((s) => el("option", { value: s.id }, s.name)));
     if (value && list.some((s) => s.id === value)) select.value = value;
@@ -769,12 +811,18 @@
 
   function renderAccount() {
     const bar = $("account");
+    $("newcomer").hidden = me.signedIn;
+    $("newcomer-link").href = `/auth/login?next=${encodeURIComponent(here())}`;
     if (!me.signedIn) { bar.replaceChildren(signInLink()); return; }
     const who = me.player ? me.player.name : me.user.name;
+    const manager = me.servers.some((s) => s.manager);
     bar.replaceChildren(
       el("a", { class: "btn-report", href: "?report" }, "Report a match"),
-      el("a", { href: "?me" }, "My matches"),
-      el("span", {}, el("span", { class: "me-name" }, who), ` @${me.user.username}`),
+      el("a", { href: "?me#mine-title" }, "My matches"),
+      ...(manager ? [el("a", { href: "?me#admin" }, "Manage players")] : []),
+      ...(me.canSeeLog ? [el("a", { href: "?log" }, "Activity log")] : []),
+      el("a", { href: "?me#profile", title: "Your profile: change your display name or home server" },
+        el("span", { class: "me-name" }, who), ` @${me.user.username}`),
       el("a", { href: "/auth/logout" }, "Sign out"));
   }
 
@@ -837,7 +885,7 @@
     });
     document.addEventListener("click", (e) => { if (!container.contains(e.target)) close(); });
     paint();
-    return { get: () => chosen.map((c) => c.id), reset: () => { chosen.length = 0; paint(); } };
+    return { get: () => chosen.map((c) => c.id), reset: () => { chosen.length = 0; paint(); }, add: (p) => { if (!chosen.some((c) => c.id === p.id)) chosen.push(p); paint(); } };
   }
 
   // ----- Report a match -----
@@ -894,9 +942,22 @@
     if (item) setProof(item.getAsFile());
   });
 
+  // Arriving from an accepted challenge: ?report&vs=<their ID>&challenge=<challenge ID>
+  async function prefillChallenge() {
+    const vs = params.get("vs");
+    if (!vs || !/^\d{17,20}$/.test(vs)) return;
+    const res = await fetch(`/api/pirate?id=${vs}`);
+    if (!res.ok) return;
+    const p = await res.json();
+    sideB.add({ id: p.id, name: p.pirate, username: p.username });
+    $("r-msg").className = "msg ok";
+    $("r-msg").textContent = `Reporting your challenge against ${p.pirate}.`;
+  }
+
   $("r-go").addEventListener("click", async () => {
     const form = new FormData();
     form.set("mode", rMode);
+    if (params.get("challenge") && rMode === "duel" && rFor === "me") form.set("challenge", params.get("challenge"));
     let winners, losers;
     if (rFor === "others") {
       winners = sideA.get(); losers = sideB.get();
@@ -954,7 +1015,10 @@
   }
   function renderProfile() {
     $("profile").hidden = !me.player;
+    $("challenges").hidden = !me.player;
     if (me.player) {
+      $("dm-challenges").checked = me.player.dmChallenges;
+      $("dm-results").checked = me.player.dmResults;
       if (document.activeElement !== $("pf-name")) $("pf-name").value = me.player.name;
       $("pf-user").textContent = `Your Discord account: @${me.user.username}`;
       const servers = me.servers.some((s) => s.id === me.player.home) ? me.servers : [{ id: me.player.home, name: me.player.homeName || "Your server" }, ...me.servers];
@@ -965,6 +1029,59 @@
     $("admin").hidden = !managerOf.length;
     options($("ad-server"), managerOf, $("ad-server").value);
   }
+  const saveDms = async () => {
+    const { ok, data } = await post("/api/notifications", { challenges: $("dm-challenges").checked, results: $("dm-results").checked });
+    say("dm-msg", ok ? "Saved." : data.error || "That didn't work.", ok);
+  };
+  $("dm-challenges").addEventListener("change", saveDms);
+  $("dm-results").addEventListener("change", saveDms);
+
+  // ----- Challenges -----
+  let chPicker = null;
+  async function loadChallenges() {
+    if (!chPicker) chPicker = picker($("ch-picker"), { label: "Challenge someone to a duel", max: 1, exclude: () => [me.user.id] });
+    const res = await fetch("/api/my-challenges");
+    const list = res.ok ? await res.json() : [];
+    $("ch-none").hidden = list.length > 0;
+    const ul = $("ch-list");
+    ul.replaceChildren();
+    const hours = (t) => Math.max(1, Math.round((t - Date.now()) / 3600000));
+    for (const c of list) {
+      const acts = el("div", { class: "acts" });
+      const act = (label, action, cls = "secondary") => Object.assign(el("button", { type: "button", class: cls }, label), {
+        onclick: async () => {
+          const { ok, data } = await post(`/api/challenge/${c.id}/${action}`, {});
+          if (!ok) alert(data.error || "That didn't work.");
+          loadChallenges();
+        },
+      });
+      let line, meta;
+      if (c.status === "accepted") {
+        line = [`You vs `, el("b", {}, c.otherName), " — accepted"];
+        meta = "Fight in Cadesim, then report the result.";
+        acts.append(el("a", { class: "primary", style: "text-decoration:none", href: `?report&vs=${c.other}&challenge=${c.id}` }, "Report result"));
+      } else if (c.incoming) {
+        line = [el("b", {}, c.otherName), " challenged you to a duel"];
+        meta = `Open for about ${hours(c.expiresAt)} more hours.`;
+        acts.append(act("Accept", "accept", "primary"), act("Decline", "decline", "secondary danger"));
+      } else {
+        line = ["You challenged ", el("b", {}, c.otherName)];
+        meta = `Waiting for them to answer · open for about ${hours(c.expiresAt)} more hours.`;
+        acts.append(act("Withdraw", "withdraw"));
+      }
+      ul.append(el("li", {}, el("p", { class: "line", style: "margin:0" }, ...line), el("p", { class: "meta" }, meta), acts));
+    }
+  }
+  $("ch-go").addEventListener("click", async () => {
+    const [opponent] = chPicker.get();
+    if (!opponent) return say("ch-msg", "Pick who to challenge.", false);
+    const { ok, data } = await post("/api/challenge", { opponent });
+    if (!ok) return say("ch-msg", data.error || "That didn't work.", false);
+    say("ch-msg", "Challenge sent and posted in your ladder channel.", true);
+    chPicker.reset();
+    loadChallenges();
+  });
+
   $("pf-go").addEventListener("click", async () => {
     const { ok, data } = await post("/api/register", { name: $("pf-name").value, home: $("pf-home").value });
     say("pf-msg", ok ? "Saved." : data.error || "That didn't work.", ok);
@@ -985,12 +1102,73 @@
     }
     renderAccount();
     renderJoin();
-    if (view === "report" && me.signedIn) buildSides();
-    if (view === "me" && me.signedIn) { renderProfile(); loadMine(); }
+    if (view === "report" && me.signedIn) { buildSides(); prefillChallenge(); }
+    if (view === "pirate") renderChallengeButton();
+    if (view === "log" && me.signedIn) loadLog(true);
+    if (view === "me" && me.signedIn) {
+      renderProfile();
+      await loadMine();
+      if (me.player) await loadChallenges();
+      const target = location.hash && document.querySelector(location.hash);
+      if (target && !target.hidden) target.scrollIntoView({ block: "start" });
+    }
   }
 
+  // ----- Challenge button on a player's page -----
+  function renderChallengeButton() {
+    const btn = $("challenge-btn");
+    const theirId = profile?.id || pirateId;
+    btn.hidden = !(me.signedIn && me.player && theirId && theirId !== me.user.id);
+    btn.onclick = async () => {
+      btn.disabled = true;
+      const { ok, data } = await post("/api/challenge", { opponent: theirId });
+      btn.disabled = false;
+      say("challenge-msg", ok ? `Challenge sent! It's posted in your ladder channel, and ${profile?.pirate || "they"} can answer it there or on the website.` : data.error || "That didn't work.", ok);
+    };
+  }
+
+  // ----- Activity log -----
+  let logOldest = null;
+  const ACTION_ICON = { player: "⚓", match: "⚔️", challenge: "🏴" };
+  async function loadLog(fresh) {
+    if (fresh) {
+      logOldest = null;
+      $("log").replaceChildren();
+    }
+    const server = $("log-server").value;
+    const res = await fetch(`/api/activity?${new URLSearchParams({ ...(logOldest ? { before: logOldest } : {}), ...(server ? { server } : {}) })}`);
+    const data = await res.json();
+    if (!res.ok) {
+      $("log-view").replaceChildren(el("section", { class: "panel" }, el("h2", {}, "Activity log"), el("p", { class: "note" }, data.error || "You can't see the activity log.")));
+      return;
+    }
+    if (fresh) {
+      const managed = me.servers.filter((s) => s.manager);
+      $("log-scope").textContent = data.everything ? "You're a ladder admin: this is everything, across every server." : "Activity in the servers you manage.";
+      const choices = data.everything ? [{ id: "", name: "All servers" }, ...me.servers] : managed.length > 1 ? [{ id: "", name: "All my servers" }, ...managed] : managed;
+      if ($("log-server").options.length !== choices.length) options($("log-server"), choices, server);
+    }
+    const who = (p) => (p ? el("a", { href: `?id=${p.id}` }, p.name) : el("i", {}, "The ladder"));
+    for (const e of data.entries) {
+      const kind = e.action.split(".")[0];
+      const parts = [ACTION_ICON[kind] || "•", " ", who(e.actor), ` ${e.what}`];
+      if (e.target && e.target.id !== e.actor?.id) parts.push(kind === "challenge" ? " · " : ": ", who(e.target));
+      if (e.match) parts.push(" · ", el("b", {}, `#${e.match}`));
+      const when = new Date(e.at);
+      $("log").append(el("li", {},
+        el("span", { class: "when", title: when.toLocaleString() }, when.toLocaleDateString([], { day: "numeric", month: "short" }) + " " + when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })),
+        el("span", { class: "what" }, ...parts),
+        el("span", { class: "detail" }, [e.detail, data.everything && e.server ? e.server : ""].filter(Boolean).join(" · "))));
+      logOldest = e.id;
+    }
+    $("log-none").hidden = $("log").children.length > 0;
+    $("log-more").hidden = data.entries.length < 60;
+  }
+  $("log-server").addEventListener("change", () => loadLog(true));
+  $("log-more").addEventListener("click", () => loadLog(false));
+
   // ===================== Which page =====================
-  const view = params.has("report") ? "report" : params.has("me") ? "me" : (pirate || pirateId) ? "pirate" : "ladder";
+  const view = params.has("report") ? "report" : params.has("me") ? "me" : params.has("log") ? "log" : (pirate || pirateId) ? "pirate" : "ladder";
   function showOnly(id, title, lede) {
     $("ladder-view").hidden = true;
     $("controls").hidden = true;
@@ -1001,10 +1179,18 @@
     document.title = `${title} · Cadesim Ladder`;
   }
   if (view === "pirate") {
-    loadPirate();
+    loadPirate().then(() => renderChallengeButton());
+  } else if (view === "log") {
+    showOnly("log-view", "Activity log", "Who joined, renamed, reported, confirmed, disputed and challenged");
+    loadMe().then(() => {
+      if (!me.signedIn) $("log-view").replaceChildren(el("section", { class: "panel" }, el("h2", {}, "Sign in first"),
+        el("p", { class: "note" }, "The activity log is for server managers and ladder admins."), signInLink("Sign in with Discord")));
+    });
   } else if (view === "report" || view === "me") {
+    // Keep the account page fresh: new challenges and results show up without reloading
+    if (view === "me") setInterval(() => { if (me.player && !document.hidden) { loadChallenges(); loadMine(); } }, 60 * 1000);
     const title = view === "report" ? "Report a match" : "My matches";
-    showOnly(view === "report" ? "report-view" : "me-view", title, view === "report" ? "Duels and team battles, with a screenshot" : "Confirm, dispute, and your profile");
+    showOnly(view === "report" ? "report-view" : "me-view", view === "report" ? title : "Your account", view === "report" ? "Duels and team battles, with a screenshot" : "Your profile, matches waiting, and manager tools");
     loadMe().then(() => {
       if (!me.signedIn) {
         $(view === "report" ? "report-view" : "me-view").replaceChildren(el("section", { class: "panel" },
