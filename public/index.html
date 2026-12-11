@@ -249,6 +249,8 @@
   .tag { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 3px; border: 1px solid var(--line); margin-left: 0.4rem; }
   .tag.disputed { border-color: var(--signal); color: var(--signal); }
   .shot { font-size: 0.88rem; }
+  .bot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.45rem; max-width: 26rem; }
+  .chip.bot { background: var(--foam); border: 1px dashed var(--line); }
   .check { display: flex; align-items: flex-start; gap: 0.55rem; font-weight: 400 !important; }
   .check input { width: 1.1rem; height: 1.1rem; margin-top: 0.2rem; accent-color: var(--brass); }
   .newcomer { margin: 1.25rem 0 0; padding: 0.7rem 0.9rem; border-left: 3px solid var(--brass); background: var(--paper); }
@@ -614,6 +616,9 @@
     $("no-match").hidden = shown > 0;
   }
 
+  /** "Mira, Tbarry, 🤖 Cadesim bot": players' names (linked) plus any Cadesim bots on that side. */
+  const withBots = (nodes, bots) => (bots > 0 ? [...nodes, ...(nodes.length ? [", "] : []), bots === 1 ? "🤖 Cadesim bot" : `${bots} 🤖 Cadesim bots`] : nodes);
+
   function renderBattles() {
     const list = $("battles");
     list.replaceChildren();
@@ -628,7 +633,7 @@
       if (b.proof) meta.append(" · ", el("a", { class: "shot", href: `/api/proof/${b.id}`, target: "_blank", rel: "noopener" }, "📷 screenshot"));
       changes.forEach((c) => meta.append(" · ", c));
       list.append(el("li", {},
-        el("p", { class: "line", style: "margin:0" }, el("b", {}, ...names(b.winners)), " beat ", ...names(b.losers)),
+        el("p", { class: "line", style: "margin:0" }, el("b", {}, ...withBots(names(b.winners), b.botsW)), " beat ", ...withBots(names(b.losers), b.botsL)),
         meta));
     }
   }
@@ -727,8 +732,8 @@
     hist.replaceChildren();
     if (!d.matches.length) hist.append(el("li", { class: "note" }, "No battles yet."));
     for (const m of d.matches) {
-      const vs = el("span", {}, m.won ? "Beat " : "Lost to ", ...joinNodes(m.opponents.map(nameOf)));
-      if (m.teammates.length) vs.append(" with ", ...joinNodes(m.teammates.map(nameOf)));
+      const vs = el("span", {}, m.won ? "Beat " : "Lost to ", ...withBots(joinNodes(m.opponents.map(nameOf)), m.botsAgainst));
+      if (m.teammates.length || m.botsWith) vs.append(" with ", ...withBots(joinNodes(m.teammates.map(nameOf)), m.botsWith));
       hist.append(el("li", {},
         el("span", { class: `res ${m.won ? "w" : "l"}` }, m.won ? "W" : "L"),
         vs,
@@ -898,7 +903,23 @@
   segButtons("data-rfor", (v) => { rFor = v; buildSides(); });
   segButtons("data-rres", (v) => { rResult = v; });
 
+  // Cadesim bots that filled empty places: side A (winners, or your team) and side B
+  let botsA = 0, botsB = 0;
+  function botRow(container, get, set) {
+    const row = el("div", { class: "bot-row" });
+    const paint = () => {
+      const chips = Array.from({ length: get() }, () => Object.assign(el("span", { class: "chip bot" }, "🤖 Cadesim bot",
+        Object.assign(el("button", { type: "button", "aria-label": "Remove a Cadesim bot" }, "×"), { onclick: () => { set(get() - 1); paint(); } }))));
+      const add = Object.assign(el("button", { type: "button", class: "secondary" }, "+ Add a Cadesim bot"), { onclick: () => { set(get() + 1); paint(); } });
+      add.disabled = get() >= 3;
+      row.replaceChildren(...chips, add);
+    };
+    paint();
+    container.append(row, el("p", { class: "hint" }, "For a place Cadesim filled with a bot because someone was missing."));
+  }
+
   function buildSides() {
+    botsA = 0; botsB = 0;
     const managerOf = me.servers.filter((s) => s.manager);
     $("r-for-field").hidden = !managerOf.length;
     $("r-server-field").hidden = rFor !== "others";
@@ -916,6 +937,10 @@
       sideA = team ? picker($("r-side-a"), { label: "Your teammates (you're included)", max: 3, exclude }) : null;
       if (!team) $("r-side-a").replaceChildren();
       sideB = picker($("r-side-b"), { label: team ? "The other team" : "Your opponent", max: team ? 4 : 1, exclude });
+    }
+    if (team) {
+      botRow($("r-side-a"), () => botsA, (n) => { botsA = Math.max(0, Math.min(3, n)); });
+      botRow($("r-side-b"), () => botsB, (n) => { botsB = Math.max(0, Math.min(3, n)); });
     }
   }
 
@@ -958,16 +983,24 @@
     const form = new FormData();
     form.set("mode", rMode);
     if (params.get("challenge") && rMode === "duel" && rFor === "me") form.set("challenge", params.get("challenge"));
-    let winners, losers;
+    let winners, losers, botsW = 0, botsL = 0;
     if (rFor === "others") {
-      winners = sideA.get(); losers = sideB.get();
+      winners = sideA.get(); losers = sideB.get(); botsW = botsA; botsL = botsB;
       form.set("server", $("r-server").value);
     } else {
       const mine = [me.user.id, ...(sideA ? sideA.get() : [])];
       const theirs = sideB.get();
       [winners, losers] = rResult === "won" ? [mine, theirs] : [theirs, mine];
+      [botsW, botsL] = rResult === "won" ? [botsA, botsB] : [botsB, botsA];
     }
     if (!winners.length || !losers.length) return say("r-msg", rMode === "duel" ? "Pick your opponent." : "Pick the players on both teams.", false);
+    if (rMode === "team") {
+      const a = winners.length + botsW, b = losers.length + botsL;
+      if (a !== b) return say("r-msg", `The teams don't match: ${a} ships vs ${b}. If Cadesim gave a team a bot for a missing player, add a Cadesim bot to that team.`, false);
+      if (a > 4) return say("r-msg", "Teams can have up to 4 ships each, bots included.", false);
+      form.set("bots_w", String(botsW));
+      form.set("bots_l", String(botsL));
+    }
     if (!proofFile) return say("r-msg", "Add the screenshot of the Cadesim result.", false);
     form.set("winners", winners.join(","));
     form.set("losers", losers.join(","));
