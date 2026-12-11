@@ -6,15 +6,15 @@
 
 import { COMMANDS, COMMANDS_VERSION } from "./commands.js";
 import { all, one, run, stmt, marks } from "./db.js";
-import { api, message, privately, update, userOf, isManager } from "./discord.js";
+import { api, message, privately, update, userOf, isManager, postWithFile, PROOF_TYPES, PROOF_MAX_BYTES, linkExpiry } from "./discord.js";
 
-const START_RATING = 1050; // the middle of Respected
+export const START_RATING = 1050; // the middle of Respected
 const PROVISIONAL_GAMES = 5; // shown as provisional until this many games
 const FAST_GAMES = 10; // the first games move a rating faster, so new players find their level
 const K_FAST = 40;
 const K_NORMAL = 24;
 const DAILY_RATED_LIMIT = 3; // rated games per day between the same players (more still count as wins/losses)
-const AUTO_CONFIRM_HOURS = 24; // unconfirmed results count after this long
+export const AUTO_CONFIRM_HOURS = 24; // unconfirmed results count after this long
 const CHALLENGE_HOURS = 24; // a challenge can be accepted for this long
 const QUEUE_MINUTES = 60; // a "looking for a duel" post stays open this long
 const WEEKLY_DAY = 1; // Monday (0 = Sunday)
@@ -27,21 +27,24 @@ export const TIERS = [
   [1100, "Master"], [1000, "Respected"], [900, "Distinguished"], [800, "Able"], [-Infinity, "Piddling"],
 ];
 export const tier = (r) => TIERS.find(([min]) => r >= min)[1];
-const MODE_NAME = { duel: "Duel", team: "Team battle" };
-const NAME_RULE = /^[A-Za-z][A-Za-z'\- ]{1,19}$/;
+export const MODE_NAME = { duel: "Duel", team: "Team battle" };
+// Display names: the player's choice (their pirate name, a nickname…), 2 to 24 characters
+const NAME_RULE = /^[\p{L}\p{N}][\p{L}\p{N}'\- _.]{1,23}$/u;
+export const NAME_HELP = "Display names can use letters, numbers, spaces, hyphens, dots, underscores and apostrophes (2 to 24 characters).";
 
 // ---------- Entry point for slash commands, buttons and autocomplete ----------
 
 // origin is the bot's own web address, used to link to the leaderboard site
-export async function handle(i, env, origin) {
+export async function handle(i, env, origin, ctx) {
   if (!i.guild_id) return privately("Use the Cadesim ladder in a server, not in DMs.");
+  rememberUsername(env, i.member?.user || i.user, ctx);
   try {
     if (i.type === 4) return { type: 8, data: { choices: await suggest(i, env) } };
     if (i.type === 3) return await button(i, env);
     if (i.type !== 2) return privately("I don't know that.");
 
     if (i.data.name === "cadesim-setup") return await setup(i, env);
-    if (i.data.name === "cadesim-admin") return await admin(i, env);
+    if (i.data.name === "cadesim-admin") return await admin(i, env, ctx);
     if (i.data.name !== "cadesim") return privately("I don't know that command.");
 
     const guild = await one(env, "SELECT channel_id FROM guilds WHERE guild_id = ?", i.guild_id);
@@ -51,13 +54,13 @@ export async function handle(i, env, origin) {
     const sub = i.data.options?.[0];
     const opts = Object.fromEntries((sub?.options || []).map((o) => [o.name, o.value]));
     switch (sub?.name) {
-      case "register": return await register(i, env, opts.pirate);
+      case "register": return await register(i, env, opts.name ?? opts.pirate);
       case "challenge": return await challenge(i, env, opts.opponent);
       case "queue": return await queue(i, env);
-      case "duel": return await report(i, env, "duel", opts);
-      case "team": return await report(i, env, "team", opts);
+      case "duel": return await report(i, env, "duel", opts, ctx);
+      case "team": return await report(i, env, "team", opts, ctx);
       case "ladder": return await ladder(i, env, opts.scope || "alliance", opts.mode || "duel", origin);
-      case "stats": return await stats(i, env, opts.pirate || userOf(i), origin);
+      case "stats": return await stats(i, env, opts.pirate ? await playerId(env, opts.pirate) : userOf(i), origin);
       case "resolve": return await resolve(i, env, opts);
     }
     return privately("I don't know that command.");
@@ -87,88 +90,199 @@ async function setup(i, env) {
     i.guild_id, opts.channel, name, userOf(i), Date.now(), weekly);
   return privately(`✅ The Cadesim ladder now lives in <#${opts.channel}>.\n` +
     (weekly ? "This server's ladder will be posted there every Monday.\n" : "The weekly ladder post is off.\n") +
-    `Make sure I can see and post in that channel. Players join with \`/cadesim register\`.`);
+    `Make sure I can see that channel and post messages and files in it. Players join with \`/cadesim register\` or by signing in on the website.`);
 }
 
 // ---------- /cadesim register ----------
 
+// Joining the ladder (or changing your display name). Your Discord account is who you are;
+// the display name is your choice and doesn't have to be unique.
 async function register(i, env, raw) {
   const name = cleanName(raw);
-  if (!name) return privately("Pirate names can only use letters, spaces, hyphens and apostrophes (2 to 20 characters).");
-  const key = name.toLowerCase();
-  const me = userOf(i);
-
-  const taken = await one(env, "SELECT user_id FROM players WHERE pirate_key = ?", key);
-  if (taken && taken.user_id !== me) {
-    return privately(`**${md(name)}** is already registered by someone else. If that's really your pirate, ask an officer in their server to free the name.`);
+  if (!name) return privately(NAME_HELP);
+  const who = i.member?.user || i.user;
+  const result = await savePlayer(env, { userId: who.id, username: who.username, name, home: i.guild_id });
+  if (result.created) {
+    return message(`⚓ Welcome aboard, **${md(name)}** (@${md(who.username)})! You're on the alliance ladder and this server's ladder, starting at ${START_RATING} (${tier(START_RATING)}).`);
   }
-  const before = await one(env, "SELECT pirate, home_guild, retired FROM players WHERE user_id = ?", me);
-  await run(env,
-    `INSERT INTO players (user_id, pirate, pirate_key, home_guild, registered_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (user_id) DO UPDATE SET pirate = excluded.pirate, pirate_key = excluded.pirate_key,
-       home_guild = excluded.home_guild, retired = 0`,
-    me, name, key, i.guild_id, Date.now());
-
-  if (!before) {
-    return message(`⚓ Welcome aboard, **${md(name)}**! You're on the alliance ladder and this server's ladder, starting at ${START_RATING} (${tier(START_RATING)}).`);
-  }
-  if (before.retired) return message(`⚓ Welcome back, **${md(name)}**! You're on the ladder again, with your old ratings.`);
+  if (result.returned) return message(`⚓ Welcome back, **${md(name)}**! You're on the ladder again, with your old ratings.`);
   const changes = [];
-  if (before.pirate !== name) changes.push(`now goes by **${md(name)}** (was ${md(before.pirate)})`);
-  if (before.home_guild !== i.guild_id) changes.push("moved to this server's ladder, keeping their ratings");
+  if (result.before.pirate !== name) changes.push(`now goes by **${md(name)}** (was ${md(result.before.pirate)})`);
+  if (result.before.home_guild !== i.guild_id) changes.push("moved to this server's ladder, keeping their ratings");
   if (!changes.length) return privately(`You're already registered here as **${md(name)}**.`);
-  return message(`⚓ <@${me}> ${changes.join(" and ")}.`);
+  return message(`⚓ <@${who.id}> ${changes.join(" and ")}.`);
+}
+
+/** Adds or updates a player. Used by /cadesim register, the website and admins. */
+export async function savePlayer(env, { userId, username, name, home }) {
+  const before = await one(env, "SELECT pirate, home_guild, retired FROM players WHERE user_id = ?", userId);
+  await run(env,
+    `INSERT INTO players (user_id, pirate, pirate_key, username, home_guild, registered_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (user_id) DO UPDATE SET pirate = excluded.pirate, pirate_key = excluded.pirate_key,
+       username = COALESCE(excluded.username, players.username), home_guild = excluded.home_guild, retired = 0`,
+    userId, name, `id:${userId}`, username || null, home, Date.now());
+  return { created: !before, returned: Boolean(before?.retired), before };
+}
+
+// Keeps Discord usernames current (they can change them)
+function rememberUsername(env, user, ctx) {
+  if (!user?.id || !user.username) return;
+  const p = run(env, "UPDATE players SET username = ? WHERE user_id = ? AND (username IS NULL OR username <> ?)", user.username, user.id, user.username)
+    .catch((err) => console.error("Couldn't update a username:", err.message));
+  if (ctx) ctx.waitUntil(p);
 }
 
 // ---------- /cadesim-admin (server managers) ----------
 
-async function admin(i, env) {
-  if (!isManager(i)) return privately("Only server managers can manage pirates.");
+async function admin(i, env, ctx) {
+  if (!isManager(i)) return privately("Only server managers can manage players.");
   const sub = i.data.options?.[0];
   const opts = Object.fromEntries((sub?.options || []).map((o) => [o.name, o.value]));
-  const target = await one(env, "SELECT * FROM players WHERE pirate_key = ? AND retired = 0", String(opts.pirate || "").trim().toLowerCase());
-  if (!target) return privately(`There's no pirate called **${md(opts.pirate)}** on the ladder.`);
+
+  if (sub?.name === "register") {
+    // Register someone else by their Discord user ID (Discord: Settings › Advanced › Developer Mode,
+    // then right-click them › Copy User ID)
+    const id = String(opts.discord_id || "").trim();
+    if (!/^\d{17,20}$/.test(id)) return privately("That doesn't look like a Discord user ID (17 to 20 digits). With Developer Mode on, right-click the person › **Copy User ID**.");
+    const name = cleanName(opts.name);
+    if (!name) return privately(NAME_HELP);
+    let user;
+    try {
+      user = await api(env, `/users/${id}`);
+    } catch {
+      return privately("Discord doesn't know that user ID. Check it and try again.");
+    }
+    if (user.bot) return privately("Bots can't be on the ladder.");
+    const existing = await one(env, "SELECT home_guild, retired FROM players WHERE user_id = ?", id);
+    if (existing && !existing.retired && existing.home_guild !== i.guild_id) {
+      return privately(`@${md(user.username)} is already on the ladder from another server, so that server's managers manage them.`);
+    }
+    await savePlayer(env, { userId: id, username: user.username, name, home: i.guild_id });
+    return privately(`⚓ **${md(name)}** (@${md(user.username)}) is on the ladder, with this server as their home. They can change their display name with \`/cadesim register\` or on the website.`);
+  }
+
+  if (sub?.name === "duel") {
+    // Report a duel for two other players (e.g. when they forget)
+    const winner = await playerId(env, opts.winner);
+    const loser = await playerId(env, opts.loser);
+    if (!winner || !loser) return privately("Pick both players from the list (start typing their name).");
+    if (winner === loser) return privately("The winner and loser must be different players.");
+    const proof = attachmentOf(i, opts.proof);
+    if (proof?.error) return privately(proof.error);
+    const m = await createMatch(env, { mode: "duel", guild: i.guild_id, channel: i.channel_id, reporter: userOf(i),
+      winners: [winner], losers: [loser], confirmers: [winner, loser], source: "admin" });
+    if (proof) ctx?.waitUntil(attachProof(env, m.id, i.channel_id, proof));
+    return message(`${m.content}\n*Reported by a server manager on their behalf.*`, { ping: [winner, loser], components: m.components });
+  }
+
+  const target = await one(env, "SELECT * FROM players WHERE user_id = ? AND retired = 0", await playerId(env, opts.pirate) || "");
+  if (!target) return privately("Pick a player from the list (start typing their name).");
   if (target.home_guild !== i.guild_id) {
     return privately(`**${md(target.pirate)}** belongs to another server's ladder, so that server's managers manage them.`);
   }
 
   if (sub?.name === "rename") {
     const name = cleanName(opts.new_name);
-    if (!name) return privately("Pirate names can only use letters, spaces, hyphens and apostrophes (2 to 20 characters).");
-    const taken = await one(env, "SELECT user_id, home_guild FROM players WHERE pirate_key = ?", name.toLowerCase());
-    if (taken && taken.user_id !== target.user_id) {
-      return privately(`**${md(name)}** is already taken${taken.home_guild === i.guild_id ? ". Remove that pirate first if the name should be freed." : " by a pirate from another server."}`);
-    }
-    await run(env, "UPDATE players SET pirate = ?, pirate_key = ? WHERE user_id = ?", name, name.toLowerCase(), target.user_id);
+    if (!name) return privately(NAME_HELP);
+    await run(env, "UPDATE players SET pirate = ? WHERE user_id = ?", name, target.user_id);
     return privately(`✏️ **${md(target.pirate)}** is now **${md(name)}** on the ladder.`);
   }
 
   if (sub?.name === "remove") {
-    // Their name is freed, but kept for the history of past matches
-    await run(env, "UPDATE players SET retired = 1, pirate_key = ? WHERE user_id = ?", `~removed:${target.user_id}`, target.user_id);
+    await run(env, "UPDATE players SET retired = 1 WHERE user_id = ?", target.user_id);
     await run(env, "UPDATE challenges SET status = 'withdrawn' WHERE status = 'open' AND challenger = ?", target.user_id);
-    return privately(`🗑️ **${md(target.pirate)}** is off the ladders and the name is free. If they come back, \`/cadesim register\` puts them back with their old ratings.`);
+    return privately(`🗑️ **${md(target.pirate)}** is off the ladders. Their past matches stay. If they come back, \`/cadesim register\` puts them back with their old ratings.`);
   }
   return privately("I don't know that command.");
 }
 
-// Pirate names for /cadesim-admin, from this server's ladder
+// Player search for every player box: by display name or Discord @username. The value is their user ID.
 async function suggest(i, env) {
-  if (i.data.name !== "cadesim-admin" || !isManager(i)) return [];
   const sub = i.data.options?.[0];
-  const typed = String(sub?.options?.find((o) => o.focused)?.value || "").trim().toLowerCase();
+  const focused = (sub?.options || []).find((o) => o.focused) || (i.data.options || []).find((o) => o.focused);
+  if (!focused) return [];
+  const typed = String(focused.value || "").trim().replace(/^@/, "").toLowerCase().replace(/[%_]/g, "");
+  const adminOnly = i.data.name === "cadesim-admin" && ["rename", "remove"].includes(sub?.name);
+  if (adminOnly && !isManager(i)) return [];
+  const rows = await searchPlayers(env, typed, adminOnly ? i.guild_id : null);
+  return rows.map((r) => ({ name: label(r).slice(0, 100), value: r.user_id }));
+}
+
+/** Players whose display name or @username contains the text, best matches first. */
+export async function searchPlayers(env, typed, homeGuild = null, limit = 25) {
+  const like = `%${typed}%`;
+  return all(env,
+    `SELECT p.user_id, p.pirate, p.username, COALESCE(g.name, '') AS home FROM players p
+     LEFT JOIN guilds g ON g.guild_id = p.home_guild
+     WHERE p.retired = 0 ${homeGuild ? "AND p.home_guild = ?" : ""}
+       AND (LOWER(p.pirate) LIKE ? OR LOWER(COALESCE(p.username, '')) LIKE ?)
+     ORDER BY (LOWER(p.pirate) = ? OR LOWER(COALESCE(p.username, '')) = ?) DESC,
+              (LOWER(p.pirate) LIKE ? OR LOWER(COALESCE(p.username, '')) LIKE ?) DESC, p.pirate
+     LIMIT ${limit}`,
+    ...(homeGuild ? [homeGuild] : []), like, like, typed, typed, `${typed}%`, `${typed}%`);
+}
+
+const label = (r) => `${r.pirate}${r.username ? ` (@${r.username})` : ""}${r.home ? ` · ${r.home}` : ""}`;
+
+/**
+ * The player a box refers to: normally the user ID chosen from the list. If someone typed a name
+ * instead of picking, it's accepted only if exactly one player has that display name or username.
+ */
+export async function playerId(env, value) {
+  const v = String(value || "").trim().replace(/^@/, "");
+  if (!v) return null;
+  if (/^\d{17,20}$/.test(v)) {
+    const p = await one(env, "SELECT user_id FROM players WHERE user_id = ? AND retired = 0", v);
+    if (p) return p.user_id;
+  }
   const rows = await all(env,
-    `SELECT pirate FROM players WHERE home_guild = ? AND retired = 0 AND pirate_key LIKE ? ORDER BY pirate LIMIT 25`,
-    i.guild_id, `%${typed.replace(/[%_]/g, "")}%`);
-  return rows.map((r) => ({ name: r.pirate, value: r.pirate }));
+    "SELECT user_id FROM players WHERE retired = 0 AND (LOWER(pirate) = ? OR LOWER(COALESCE(username, '')) = ?) LIMIT 2",
+    v.toLowerCase(), v.toLowerCase());
+  return rows.length === 1 ? rows[0].user_id : null;
+}
+
+// ---------- Screenshots ----------
+
+/** The screenshot attached to a command, checked: { url, name, type } or { error }. */
+function attachmentOf(i, id) {
+  if (!id) return null;
+  const a = i.data.resolved?.attachments?.[id];
+  if (!a) return { error: "I couldn't read that screenshot. Try attaching it again." };
+  const ext = PROOF_TYPES[(a.content_type || "").split(";")[0]];
+  if (!ext) return { error: "The screenshot must be an image (PNG, JPG, WebP or GIF)." };
+  if (a.size > PROOF_MAX_BYTES) return { error: "The screenshot is too big (8 MB at most)." };
+  return { url: a.url, name: `match-proof.${ext}`, type: a.content_type.split(";")[0] };
+}
+
+/** Posts a screenshot for a match in its channel (a lasting copy) and remembers where it is. */
+async function attachProof(env, matchId, channel, proof) {
+  try {
+    const res = await fetch(proof.url);
+    if (!res.ok) throw new Error(`downloading the screenshot answered ${res.status}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    await saveProof(env, matchId, channel, { bytes, name: proof.name, type: proof.type },
+      { content: `📎 Screenshot for **Match #${matchId}**`, allowed_mentions: { parse: [] } });
+  } catch (err) {
+    console.error(`Couldn't post the screenshot for match ${matchId}:`, err.message);
+  }
+}
+
+/** Posts a message with the screenshot and stores the link on the match. Returns the Discord message. */
+export async function saveProof(env, matchId, channel, file, payload) {
+  const msg = await postWithFile(env, channel, payload, file);
+  const url = msg.attachments?.[0]?.url || null;
+  await run(env, "UPDATE matches SET proof_channel = ?, proof_message = ?, proof_url = ?, proof_expires = ? WHERE id = ?",
+    channel, msg.id, url, url ? linkExpiry(url) : null, matchId);
+  return msg;
 }
 
 // ---------- /cadesim challenge and /cadesim queue ----------
 
-async function challenge(i, env, opponent) {
+async function challenge(i, env, picked) {
   const me = userOf(i);
+  const opponent = await playerId(env, picked);
+  if (!opponent) return privately("Pick your opponent from the list (start typing their name or @username).");
   if (opponent === me) return privately("You can't challenge yourself.");
-  if (i.data.resolved?.users?.[opponent]?.bot) return privately("Bots don't duel.");
   const missing = await notRegistered(env, [me, opponent]);
   if (missing.length) return privately(needRegister(missing));
 
@@ -280,20 +394,28 @@ function resultButtons(id, a, b, names) {
 
 // ---------- /cadesim duel and /cadesim team ----------
 
-async function report(i, env, mode, opts) {
+async function report(i, env, mode, opts, ctx) {
   const me = userOf(i);
-  const resolvedUsers = i.data.resolved?.users || {};
-  let mine, theirs;
-  if (mode === "duel") {
-    mine = [me];
-    theirs = [opts.opponent];
-  } else {
-    mine = [me, opts.teammate1, opts.teammate2, opts.teammate3].filter(Boolean);
-    theirs = [opts.opponent1, opts.opponent2, opts.opponent3, opts.opponent4].filter(Boolean);
-  }
+  const pick = async (keys) => {
+    const out = [];
+    for (const k of keys) {
+      if (!opts[k]) continue;
+      const id = await playerId(env, opts[k]);
+      if (!id) return { error: `I couldn't tell who "${String(opts[k]).slice(0, 40)}" is. Pick players from the list (start typing their name or @username).` };
+      out.push(id);
+    }
+    return out;
+  };
+  const mineP = mode === "duel" ? [] : await pick(["teammate1", "teammate2", "teammate3"]);
+  const theirsP = await pick(mode === "duel" ? ["opponent"] : ["opponent1", "opponent2", "opponent3", "opponent4"]);
+  if (mineP.error) return privately(mineP.error);
+  if (theirsP.error) return privately(theirsP.error);
+  const mine = [me, ...mineP];
+  const theirs = theirsP;
   const everyone = [...mine, ...theirs];
+  const proof = attachmentOf(i, opts.proof);
+  if (proof?.error) return privately(proof.error);
 
-  if (everyone.some((id) => resolvedUsers[id]?.bot)) return privately("Bots can't be on the ladder.");
   if (new Set(everyone).size !== everyone.length) return privately("Each pirate can only be in the match once (and you're already on your own team).");
   if (mode === "team") {
     if (mine.length === 1 && theirs.length === 1) return privately("That's a duel. Use `/cadesim duel` for 1v1 fights.");
@@ -305,14 +427,15 @@ async function report(i, env, mode, opts) {
 
   const won = opts.result === "won";
   const m = await createMatch(env, { mode, guild: i.guild_id, channel: i.channel_id, reporter: me,
-    winners: won ? mine : theirs, losers: won ? theirs : mine, confirmers: theirs });
-  return message(m.content, { ping: theirs, components: m.components });
+    winners: won ? mine : theirs, losers: won ? theirs : mine, confirmers: theirs, source: "discord" });
+  if (proof) ctx?.waitUntil(attachProof(env, m.id, i.channel_id, proof));
+  return message(m.content + (proof ? "\n📎 The screenshot follows below." : ""), { ping: theirs, components: m.components });
 }
 
-async function createMatch(env, { mode, guild, channel, reporter, winners, losers, confirmers }) {
+export async function createMatch(env, { mode, guild, channel, reporter, winners, losers, confirmers, source = "discord" }) {
   const id = (await run(env,
-    "INSERT INTO matches (mode, guild_id, channel_id, reporter, status, reported_at) VALUES (?, ?, ?, ?, 'pending', ?)",
-    mode, guild, channel, reporter, Date.now())).meta.last_row_id;
+    "INSERT INTO matches (mode, guild_id, channel_id, reporter, status, reported_at, source) VALUES (?, ?, ?, ?, 'pending', ?, ?)",
+    mode, guild, channel, reporter, Date.now(), source)).meta.last_row_id;
   const everyone = [...winners, ...losers];
   await env.DB.batch(everyone.map((uid) => stmt(env,
     "INSERT INTO match_players (match_id, user_id, side, confirmer) VALUES (?, ?, ?, ?)",
@@ -323,7 +446,7 @@ async function createMatch(env, { mode, guild, channel, reporter, winners, loser
     content: [
       `⚔️ **Match #${id}** · ${MODE_NAME[mode]}`,
       `${list(names, winners)} beat ${list(names, losers)}`,
-      `${confirmers.map((u) => `<@${u}>`).join(", ")}, please confirm. It counts automatically in ${AUTO_CONFIRM_HOURS} hours.`,
+      `${confirmers.map((u) => `<@${u}>`).join(", ")}, please confirm or dispute. It counts automatically in ${AUTO_CONFIRM_HOURS} hours unless disputed.`,
     ].join("\n"),
     components: [row(btn("Confirm", `cs:ok:${id}`, 3), btn("Dispute", `cs:no:${id}`, 4), btn("Cancel", `cs:x:${id}`, 2))],
   };
@@ -480,6 +603,19 @@ async function weeklyText(env, g, origin) {
   return lines.join("\n").slice(0, 2000);
 }
 
+// Fills in Discord usernames for players who registered before usernames were kept (a few per run)
+export async function fillUsernames(env) {
+  const missing = await all(env, "SELECT user_id FROM players WHERE username IS NULL LIMIT 10");
+  for (const { user_id } of missing) {
+    try {
+      const u = await api(env, `/users/${user_id}`);
+      await run(env, "UPDATE players SET username = ? WHERE user_id = ?", u.username, user_id);
+    } catch (err) {
+      console.error(`Couldn't read the username of ${user_id}:`, err.message);
+    }
+  }
+}
+
 // Fills in the names of servers set up before the website existed (a few per run)
 export async function fillServerNames(env) {
   const missing = await all(env, "SELECT guild_id FROM guilds WHERE name IS NULL LIMIT 5");
@@ -506,13 +642,13 @@ export async function registerCommands(env) {
 // ---------- Ratings ----------
 
 // Marks a match settled, but only if nobody else did it first (two people clicking at once)
-async function claim(env, id, from, to = "confirmed") {
+export async function claim(env, id, from, to = "confirmed") {
   const res = await run(env, `UPDATE matches SET status = ?, settled_at = ? WHERE id = ? AND status IN (${marks(from)})`, to, Date.now(), id, ...from);
   return res.meta.changes === 1;
 }
 
 // Applies a confirmed result to everyone's rating and returns the text to show
-async function settle(env, match, players) {
+export async function settle(env, match, players) {
   const winners = side(players, "W");
   const losers = side(players, "L");
   const ids = [...winners, ...losers];
@@ -610,7 +746,7 @@ async function ladder(i, env, scope, mode, origin) {
 async function stats(i, env, id, origin) {
   const me = userOf(i);
   const player = await one(env, "SELECT pirate, home_guild FROM players WHERE user_id = ? AND retired = 0", id);
-  if (!player) return privately(id === me ? "You're not on the ladder yet. Join with `/cadesim register`." : "That pirate isn't on the ladder.");
+  if (!player) return privately(id === me ? "You're not on the ladder yet. Join with `/cadesim register` or by signing in on the website." : "Pick a player from the list (start typing their name or @username).");
   const ratings = await all(env, "SELECT * FROM ratings WHERE user_id = ? AND games > 0", id);
   if (!ratings.length) return privately(`**${md(player.pirate)}** hasn't played a ladder match yet.`);
 
@@ -662,7 +798,7 @@ async function stats(i, env, id, origin) {
 
   return message(null, { embeds: [{
     title: `⚓ ${player.pirate}`,
-    ...(origin ? { url: `${origin}/?pirate=${encodeURIComponent(player.pirate)}` } : {}),
+    ...(origin ? { url: `${origin}/?id=${id}` } : {}),
     fields,
     color: 0x1f6870,
   }] });
@@ -670,29 +806,28 @@ async function stats(i, env, id, origin) {
 
 // ---------- Helpers ----------
 
-function cleanName(raw) {
-  const pirate = String(raw || "").trim().replace(/\s+/g, " ");
-  if (!NAME_RULE.test(pirate)) return null;
-  return pirate.charAt(0).toUpperCase() + pirate.slice(1); // Puzzle Pirates names start with a capital letter
+export function cleanName(raw) {
+  const name = String(raw || "").trim().replace(/\s+/g, " ");
+  return NAME_RULE.test(name) ? name : null;
 }
 
-async function notRegistered(env, ids) {
+export async function notRegistered(env, ids) {
   const rows = await all(env, `SELECT user_id FROM players WHERE retired = 0 AND user_id IN (${marks(ids)})`, ...ids);
   const known = new Set(rows.map((r) => r.user_id));
   return ids.filter((id) => !known.has(id));
 }
 const needRegister = (missing) =>
-  `${missing.map((id) => `<@${id}>`).join(", ")} ${missing.length === 1 ? "needs" : "need"} to join the ladder first with \`/cadesim register\`.`;
+  `${missing.map((id) => `<@${id}>`).join(", ")} ${missing.length === 1 ? "needs" : "need"} to join the ladder first, with \`/cadesim register\` or by signing in on the website.`;
 
-async function pirates(env, ids) {
+export async function pirates(env, ids) {
   if (!ids.length) return {};
   const rows = await all(env, `SELECT user_id, pirate FROM players WHERE user_id IN (${marks(ids)})`, ...ids);
   return Object.fromEntries(rows.map((r) => [r.user_id, r.pirate]));
 }
 
-const side = (players, s) => players.filter((p) => p.side === s).map((p) => p.user_id);
-const list = (names, ids) => ids.map((id) => `**${md(names[id] || "someone")}**`).join(", ");
-const md = (s) => String(s).replace(/([*_~`|\\[\]])/g, "\\$1");
+export const side = (players, s) => players.filter((p) => p.side === s).map((p) => p.user_id);
+export const list = (names, ids) => ids.map((id) => `**${md(names[id] || "someone")}**`).join(", ");
+export const md = (s) => String(s).replace(/([*_~`|\\[\]])/g, "\\$1");
 const clip = (s) => (String(s).length > 30 ? String(s).slice(0, 29) + "…" : String(s));
 const row = (...components) => ({ type: 1, components });
 const btn = (label, custom_id, style) => ({ type: 2, style, label, custom_id });

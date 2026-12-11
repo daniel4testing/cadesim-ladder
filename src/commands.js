@@ -1,7 +1,7 @@
 // The slash commands. If you change anything here, raise COMMANDS_VERSION by one
 // so the bot sends the new version to Discord (it checks every 5 minutes).
 
-export const COMMANDS_VERSION = "2";
+export const COMMANDS_VERSION = "3";
 
 const GUILD_ONLY = { contexts: [0], integration_types: [0] }; // servers only, not DMs
 const MANAGERS_ONLY = String(1 << 5); // only shown to people who can Manage Server
@@ -13,8 +13,11 @@ const result = (team) => ({
     { name: team ? "My team lost" : "I lost", value: "lost" },
   ],
 });
-const user = (name, description, required = false) => ({ type: 6, name, description, required });
-const pirateName = (name, description) => ({ type: 3, name, description, required: true, min_length: 2, max_length: 20 });
+// A player box: searches ladder players by display name or @username as you type (the value is their user ID)
+const player = (name, description, required = false) =>
+  ({ type: 3, name, description: `${description} (start typing a name)`, required, autocomplete: true, max_length: 100 });
+const displayName = (name, description) => ({ type: 3, name, description, required: true, min_length: 2, max_length: 24 });
+const proof = { type: 11, name: "proof", description: "Screenshot of the Cadesim result (optional)" };
 
 export const COMMANDS = [
   {
@@ -23,23 +26,24 @@ export const COMMANDS = [
     type: 1,
     ...GUILD_ONLY,
     options: [
-      { type: 1, name: "register", description: "Join the ladder (or change your pirate name)",
-        options: [pirateName("pirate", "Your pirate's name in Puzzle Pirates")] },
+      { type: 1, name: "register", description: "Join the ladder, or change your display name",
+        options: [displayName("name", "The name shown on the ladder, e.g. your pirate name")] },
       { type: 1, name: "challenge", description: "Challenge someone to a duel",
-        options: [user("opponent", "Who you're challenging", true)] },
+        options: [player("opponent", "Who you're challenging", true)] },
       { type: 1, name: "queue", description: "Look for a duel: anyone on the ladder can take it (open for 1 hour)" },
       { type: 1, name: "duel", description: "Report a 1v1 result",
-        options: [user("opponent", "Who you fought", true), result(false)] },
+        options: [player("opponent", "Who you fought", true), result(false), proof] },
       { type: 1, name: "team", description: "Report a team battle (same number of players on each side)",
         options: [
           result(true),
-          user("opponent1", "Someone on the other team", true),
-          user("teammate1", "Someone on your team"),
-          user("teammate2", "Someone on your team"),
-          user("teammate3", "Someone on your team"),
-          user("opponent2", "Someone on the other team"),
-          user("opponent3", "Someone on the other team"),
-          user("opponent4", "Someone on the other team"),
+          player("opponent1", "Someone on the other team", true),
+          player("teammate1", "Someone on your team"),
+          player("teammate2", "Someone on your team"),
+          player("teammate3", "Someone on your team"),
+          player("opponent2", "Someone on the other team"),
+          player("opponent3", "Someone on the other team"),
+          player("opponent4", "Someone on the other team"),
+          proof,
         ] },
       { type: 1, name: "ladder", description: "Show the leaderboard",
         options: [
@@ -48,8 +52,8 @@ export const COMMANDS = [
           { type: 3, name: "mode", description: "Duels or team battles (duels if you leave it out)",
             choices: [{ name: "Duels", value: "duel" }, { name: "Team battles", value: "team" }] },
         ] },
-      { type: 1, name: "stats", description: "A pirate's ratings and record",
-        options: [user("pirate", "Who to look up (you if you leave it out)")] },
+      { type: 1, name: "stats", description: "A player's ratings and record",
+        options: [player("pirate", "Who to look up (you if you leave it out)")] },
       { type: 1, name: "resolve", description: "Settle a disputed or stuck result (server managers)",
         options: [
           { type: 4, name: "match", description: "The match number", required: true, min_value: 1 },
@@ -75,18 +79,22 @@ export const COMMANDS = [
   },
   {
     name: "cadesim-admin",
-    description: "Manage this server's pirates on the ladder",
+    description: "Manage this server's players on the ladder",
     type: 1,
     ...GUILD_ONLY,
     default_member_permissions: MANAGERS_ONLY,
     options: [
-      { type: 1, name: "rename", description: "Change a pirate's name",
+      { type: 1, name: "register", description: "Put someone on the ladder by their Discord user ID",
         options: [
-          { ...pirateName("pirate", "The pirate (start typing to search)"), autocomplete: true },
-          pirateName("new_name", "Their new pirate name"),
+          { type: 3, name: "discord_id", description: "Their Discord user ID (Developer Mode: right-click them › Copy User ID)", required: true, min_length: 17, max_length: 20 },
+          displayName("name", "Their display name on the ladder"),
         ] },
-      { type: 1, name: "remove", description: "Take a pirate off the ladders and free their name (their past matches stay)",
-        options: [{ ...pirateName("pirate", "The pirate (start typing to search)"), autocomplete: true }] },
+      { type: 1, name: "duel", description: "Report a duel for two other players",
+        options: [player("winner", "Who won", true), player("loser", "Who lost", true), proof] },
+      { type: 1, name: "rename", description: "Change a player's display name",
+        options: [player("pirate", "The player", true), displayName("new_name", "Their new display name")] },
+      { type: 1, name: "remove", description: "Take a player off the ladders (their past matches stay)",
+        options: [player("pirate", "The player", true)] },
     ],
   },
 ];

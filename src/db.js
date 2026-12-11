@@ -1,8 +1,9 @@
 // The database (Cloudflare D1). The tables are created automatically the first time.
 
 const SCHEMA = [
-  // One row per registered pirate, by Discord user ID (the same in every server).
-  // home_guild is the server they registered in: its own ladder lists them.
+  // One row per player, by Discord user ID (the same in every server).
+  // pirate is their display name (their choice, not unique); username is their Discord @username.
+  // pirate_key is kept unique per player ("id:<user ID>"). home_guild is their home server.
   `CREATE TABLE IF NOT EXISTS players (
     user_id TEXT PRIMARY KEY,
     pirate TEXT NOT NULL,
@@ -80,12 +81,29 @@ export async function ensureSchema(env) {
     "ALTER TABLE guilds ADD COLUMN weekly INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE guilds ADD COLUMN last_weekly TEXT",
     "ALTER TABLE players ADD COLUMN retired INTEGER NOT NULL DEFAULT 0",
+    // 2026-12: Discord usernames, screenshot proofs, and where a result was reported from
+    "ALTER TABLE players ADD COLUMN username TEXT",
+    "ALTER TABLE matches ADD COLUMN source TEXT",
+    "ALTER TABLE matches ADD COLUMN proof_channel TEXT",
+    "ALTER TABLE matches ADD COLUMN proof_message TEXT",
+    "ALTER TABLE matches ADD COLUMN proof_url TEXT",
+    "ALTER TABLE matches ADD COLUMN proof_expires INTEGER",
+    "CREATE INDEX IF NOT EXISTS players_by_username ON players (username)",
   ]) {
     try {
       await env.DB.prepare(sql).run();
     } catch {
       // already there
     }
+  }
+  // Display names no longer need to be unique: identity is the Discord ID. Once, give every
+  // player a unique key based on their ID instead of their name.
+  const moved = await env.DB.prepare("SELECT value FROM meta WHERE key = 'keys_by_id'").first();
+  if (!moved) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE players SET pirate_key = 'id:' || user_id"),
+      env.DB.prepare("INSERT INTO meta (key, value) VALUES ('keys_by_id', '1') ON CONFLICT (key) DO NOTHING"),
+    ]);
   }
   ready = true;
 }

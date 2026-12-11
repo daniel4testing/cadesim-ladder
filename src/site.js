@@ -22,7 +22,7 @@ export async function ladderData(env, mode, server) {
   if (server && !current) server = ""; // unknown server: show the alliance
 
   const rows = await all(env,
-    `SELECT p.pirate, COALESCE(g.name, '') AS home, r.rating, r.wins, r.losses, r.games, r.streak
+    `SELECT p.user_id, p.pirate, p.username, COALESCE(g.name, '') AS home, r.rating, r.wins, r.losses, r.games, r.streak
      FROM ratings r
      JOIN players p ON p.user_id = r.user_id AND p.retired = 0
      LEFT JOIN guilds g ON g.guild_id = p.home_guild
@@ -30,21 +30,23 @@ export async function ladderData(env, mode, server) {
      ORDER BY r.rating DESC, r.games DESC LIMIT ${MAX_ROWS}`, mode, ...(server ? [server] : []));
 
   const matches = await all(env,
-    `SELECT x.id, x.settled_at AS at, x.rated FROM matches x
+    `SELECT x.id, x.settled_at AS at, x.rated, x.proof_message FROM matches x
      WHERE x.status = 'confirmed' AND x.mode = ?
      ${server ? `AND EXISTS (SELECT 1 FROM match_players mp JOIN players p ON p.user_id = mp.user_id
                              WHERE mp.match_id = x.id AND p.home_guild = ?)` : ""}
      ORDER BY x.settled_at DESC, x.id DESC LIMIT ${RECENT}`, mode, ...(server ? [server] : []));
   const sides = await sidesOf(env, matches.map((m) => m.id));
   const side = (m, s) => sides.filter((x) => x.match_id === m.id && x.side === s)
-    .map((x) => ({ pirate: x.pirate, change: m.rated ? x.after_rating - x.before_rating : null, linked: !x.retired }));
+    .map((x) => ({ id: x.user_id, pirate: x.pirate, change: m.rated ? x.after_rating - x.before_rating : null, linked: !x.retired }));
 
   return {
     mode,
     server: current,
     servers,
     rows: rows.map((r) => ({
+      id: r.user_id,
       pirate: r.pirate,
+      username: r.username,
       home: r.home,
       rating: r.rating,
       tier: tier(r.rating),
@@ -53,18 +55,18 @@ export async function ladderData(env, mode, server) {
       streak: r.streak,
       provisional: r.games < PROVISIONAL_GAMES,
     })),
-    recent: matches.map((m) => ({ at: m.at, rated: Boolean(m.rated), winners: side(m, "W"), losers: side(m, "L") })),
+    recent: matches.map((m) => ({ id: m.id, at: m.at, rated: Boolean(m.rated), proof: Boolean(m.proof_message), winners: side(m, "W"), losers: side(m, "L") })),
     tiers: tiers(),
     updated: new Date().toISOString(),
   };
 }
 
 // Everything the pirate page shows. Returns null if there's no such pirate.
-export async function pirateData(env, name) {
+export async function pirateData(env, { id, name }) {
   const p = await one(env,
-    `SELECT p.user_id, p.pirate, p.home_guild, COALESCE(g.name, '') AS home FROM players p
+    `SELECT p.user_id, p.pirate, p.username, p.home_guild, COALESCE(g.name, '') AS home FROM players p
      LEFT JOIN guilds g ON g.guild_id = p.home_guild
-     WHERE p.pirate_key = ? AND p.retired = 0`, name.toLowerCase());
+     WHERE p.retired = 0 AND ${id ? "p.user_id = ?" : "LOWER(p.pirate) = ?"} ORDER BY p.registered_at LIMIT 1`, id || name.toLowerCase());
   if (!p) return null;
 
   const ratings = {};
@@ -82,7 +84,7 @@ export async function pirateData(env, name) {
 
   // Their matches, newest first
   const mine = await all(env,
-    `SELECT x.id, x.mode, x.settled_at AS at, x.rated, mp.side, mp.before_rating, mp.after_rating
+    `SELECT x.id, x.mode, x.settled_at AS at, x.rated, x.proof_message, mp.side, mp.before_rating, mp.after_rating
      FROM matches x JOIN match_players mp ON mp.match_id = x.id AND mp.user_id = ?
      WHERE x.status = 'confirmed' ORDER BY x.settled_at DESC, x.id DESC`, p.user_id);
   const recentIds = mine.slice(0, HISTORY).map((m) => m.id);
@@ -93,7 +95,7 @@ export async function pirateData(env, name) {
   const matches = mine.slice(0, HISTORY).map((m) => {
     const opp = others(m, false);
     return {
-      at: m.at, mode: m.mode, won: m.side === "W", rated: Boolean(m.rated),
+      id: m.id, at: m.at, mode: m.mode, won: m.side === "W", rated: Boolean(m.rated), proof: Boolean(m.proof_message),
       change: m.rated ? m.after_rating - m.before_rating : null, after: m.after_rating,
       teammates: others(m, true).map(link), opponents: opp.map(link), opponentRating: avg(opp),
     };
@@ -113,7 +115,7 @@ export async function pirateData(env, name) {
 
   // Most frequent duel opponent, with the head-to-head record
   const rival = await one(env,
-    `SELECT q.pirate, q.retired, COUNT(*) AS games, SUM(CASE WHEN a.side = 'W' THEN 1 ELSE 0 END) AS wins
+    `SELECT q.user_id, q.pirate, q.retired, COUNT(*) AS games, SUM(CASE WHEN a.side = 'W' THEN 1 ELSE 0 END) AS wins
      FROM matches x
      JOIN match_players a ON a.match_id = x.id AND a.user_id = ?
      JOIN match_players b ON b.match_id = x.id AND b.user_id <> a.user_id
@@ -122,20 +124,22 @@ export async function pirateData(env, name) {
      GROUP BY b.user_id ORDER BY games DESC, wins DESC LIMIT 1`, p.user_id);
 
   return {
+    id: p.user_id,
     pirate: p.pirate,
+    username: p.username,
     home: p.home,
     homeId: p.home_guild,
     ratings,
     history,
     matches,
     bestWins,
-    rival: rival ? { pirate: rival.pirate, linked: !rival.retired, wins: rival.wins, losses: rival.games - rival.wins } : null,
+    rival: rival ? { id: rival.user_id, pirate: rival.pirate, linked: !rival.retired, wins: rival.wins, losses: rival.games - rival.wins } : null,
     tiers: tiers(),
     updated: new Date().toISOString(),
   };
 }
 
-const link = (s) => ({ pirate: s.pirate, linked: !s.retired });
+const link = (s) => ({ id: s.user_id, pirate: s.pirate, linked: !s.retired });
 
 async function sidesOf(env, ids) {
   if (!ids.length) return [];

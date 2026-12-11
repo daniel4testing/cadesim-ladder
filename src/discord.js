@@ -55,3 +55,31 @@ export const update = (content) => ({ type: 7, data: { content, components: [], 
 
 export const userOf = (i) => (i.member?.user || i.user).id;
 export const isManager = (i) => (BigInt(i.member?.permissions || "0") & MANAGER) !== 0n;
+
+// Posts a message with one file attached (e.g. a screenshot). `payload` is the usual message JSON.
+export async function postWithFile(env, channelId, payload, file) {
+  const form = new FormData();
+  form.append("payload_json", JSON.stringify({ ...payload, attachments: [{ id: 0, filename: file.name }] }));
+  form.append("files[0]", new Blob([file.bytes], { type: file.type }), file.name);
+  const res = await fetch(`${API}/channels/${channelId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "User-Agent": "DiscordBot (https://github.com/cadesim-ladder, 1.0)" },
+    body: form,
+  });
+  if (!res.ok) throw new Error(`Discord POST /channels/${channelId}/messages answered ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
+// Screenshots: images only, up to 8 MB (Discord's limit for bots is 10 MB)
+export const PROOF_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+export const PROOF_MAX_BYTES = 8 * 1024 * 1024;
+
+// When a Discord file link stops working (they expire after about a day): the "ex" part, in seconds
+export function linkExpiry(url) {
+  try {
+    const ex = new URL(url).searchParams.get("ex");
+    return ex ? parseInt(ex, 16) * 1000 : Date.now() + 12 * 3600000;
+  } catch {
+    return Date.now();
+  }
+}
