@@ -11,7 +11,9 @@ It runs as a Cloudflare Worker with a D1 database (both free), so there's no ser
 - **Who you are is your Discord account.** Each player has a **display name** of their choice (their pirate name, a nickname…), which doesn't have to be unique, and their **Discord @username**, shown underneath so lookalikes can't be confused. Ratings are tied to the Discord account, so a player is the same in every server.
 - **Joining:** sign in on the website with Discord (choose a display name and home server), or `/cadesim register name:...` in Discord. **Server managers can register someone by their Discord user ID** (`/cadesim-admin register` or on the website), for people who haven't joined.
 - **Home server:** a player's home server lists them on its own leaderboard. Changing it (on the website, or `/cadesim register` in another server) keeps their ratings.
-- **Finding a duel:** `/cadesim challenge` someone (open for 24 hours), or `/cadesim queue` to let anyone on the ladder take you on (open for 1 hour). Once accepted, the message shows "*Name* won" buttons: after the fight, either duelist clicks the winner and the other confirms.
+- **Finding a duel:** challenge someone with the **⚔️ Challenge** button on their page on the website, from your account page, or with `/cadesim challenge` (open for 24 hours). The bot posts it in your home server's ladder channel, pinging them, with Accept / Decline buttons; they can also answer on the website, where an accepted challenge has a **Report result** button with the opponent already filled in. `/cadesim queue` lets anyone on the ladder take you on (open for 1 hour).
+- **Discord DMs (opt-in):** on the website's account page, players can turn on DMs from the bot for challenges (when they're challenged, and when their challenges are answered) and for results involving them (to confirm or dispute). They're off by default, and only arrive if the player allows DMs from members of a server the bot is in.
+- **Activity log:** every change is recorded: who joined, changed name or home server, registered someone, reported, confirmed, disputed, cancelled or settled a match, results counted automatically, and challenges. Server managers see their own servers' log on the website (**Activity log**); ladder admins (`LADDER_ADMINS` in `wrangler.toml`) see everything. Once accepted, the message shows "*Name* won" buttons: after the fight, either duelist clicks the winner and the other confirms.
 - **Reporting on the website** (**Report a match**): duel or team battle, pick the players by typing their display name or @username, say who won, and add the **screenshot of the Cadesim result** (choose it, drag it in or paste it). The bot posts the result with the screenshot in the reporter's home server's ladder channel, with Confirm / Dispute buttons. **Server managers can report for other players** (e.g. when they forget), including team battles.
 - **Reporting in Discord:** `/cadesim duel` or `/cadesim team`, with an optional `proof:` screenshot. Every player box searches **ladder players** by display name or @username as you type.
 - **Confirming:** results **count automatically after 24 hours unless someone disputes them**. The other side can **Confirm** early or **Dispute**, from the buttons in Discord or under **My matches** on the website. Disputes go to that server's managers, who also see them under My matches.
@@ -47,7 +49,10 @@ The Worker's address (e.g. `https://cadesim-ladder.YOUR-NAME.workers.dev`) shows
 - **Report a match**, with the screenshot (see above);
 - **My matches**: results you played in or reported that haven't counted yet, to confirm, dispute or cancel; managers also see disputes in their servers;
 - **Your profile**: change your display name and home server;
-- **Register a player** (server managers): add someone by Discord user ID.
+- **Register a player** (server managers): add someone by Discord user ID;
+- **Challenges**: incoming (Accept / Decline), sent (Withdraw), accepted (Report result), and a box to challenge someone; plus a **⚔️ Challenge** button on every player's page;
+- **Notifications**: the opt-in Discord DMs;
+- **Activity log** (server managers and ladder admins).
 
 Signing in only asks Discord for your identity and your server list (to know which ladder servers you're in, and where you're a manager). It never posts anything for you.
 
@@ -97,13 +102,14 @@ package.json      project info for Cloudflare's build
 |---|---|---|
 | `wrangler.toml` | `database_id` | The D1 database's ID (Cloudflare › Storage & Databases › D1). |
 | `wrangler.toml` | `DISCORD_PUBLIC_KEY` | Discord Developer Portal › the app › General Information › Public Key. |
+| `wrangler.toml` | `LADDER_ADMINS` | Discord user IDs, comma-separated, who can see the whole activity log (e.g. `"123456789012345678"`). Server managers always see their own servers'. |
 | Cloudflare dashboard (**Secret**) | `DISCORD_BOT_TOKEN` | Developer Portal › the app › Bot › Reset Token. Only ever stored as a secret, never in a file on GitHub. |
 | Cloudflare dashboard (**Secret**) | `DISCORD_CLIENT_SECRET` | Developer Portal › the app › OAuth2 › Reset Secret. For signing in on the website. |
 | Cloudflare dashboard (**Secret**) | `SESSION_SECRET` | Any long random text (at least 32 characters). Signs the website's sign-in cookies; changing it signs everyone out. |
 
 Rating rules (starting rating, how fast ratings move, the daily limit, the 24-hour auto-count), how long challenges and queue posts stay open, and when the weekly post goes out are constants at the top of `src/ladder.js`. If you change a **command** in `src/commands.js`, raise `COMMANDS_VERSION` by one so the bot sends the new version to Discord. It checks every 5 minutes.
 
-The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesim-ladder › Explore Data). The tables are `players` (display name, Discord @username, home server), `ratings`, `matches` (including where each screenshot was posted), `match_players`, `challenges`, `guilds` (including each server's name for the website and its weekly post setting) and `meta`. New columns are added to older databases automatically. Screenshots themselves stay in Discord, in the ladder channel; the website asks the bot for a fresh link when showing one.
+The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesim-ladder › Explore Data). The tables are `players` (display name, Discord @username, home server, DM settings), `activity` (the activity log), `ratings`, `matches` (including where each screenshot was posted), `match_players`, `challenges`, `guilds` (including each server's name for the website and its weekly post setting) and `meta`. New columns are added to older databases automatically. Screenshots themselves stay in Discord, in the ladder channel; the website asks the bot for a fresh link when showing one.
 
 ---
 
@@ -129,6 +135,8 @@ The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesi
 
 Existing players keep their ratings and history: their old pirate name becomes their display name, and their @username is filled in within a few minutes. The commands update by themselves within 5 minutes.
 
+For challenges on the website, DMs and the activity log: put your Discord user ID in `LADDER_ADMINS` in `wrangler.toml` to see the whole log. Nothing else to set up. The log starts from the moment this version is deployed.
+
 ## When something isn't working
 
 - **Look at the logs first:** Cloudflare › Workers & Pages › cadesim-ladder › **Observability**. Click a row to see what the bot wrote during that run. Logging needs `[observability] enabled = true` in `wrangler.toml`.
@@ -139,6 +147,8 @@ Existing players keep their ratings and history: their old pirate name becomes t
 - **"The result couldn't be posted in the ladder channel" on the website:** the bot needs **View Channel**, **Send Messages** and **Attach Files** in that server's ladder channel. Nothing is saved when this happens, so the report can simply be sent again after fixing it.
 - **Screenshots don't show on the website:** the bot needs **Read Message History** in the ladder channel, and the screenshot message mustn't have been deleted.
 - **"Sign in with Discord" says something went wrong:** check the redirect in the Developer Portal › OAuth2 matches the Worker's address plus `/auth/callback` exactly, and that `DISCORD_CLIENT_SECRET` and `SESSION_SECRET` are set as Secrets.
+- **DMs don't arrive:** the player must allow DMs from members of a server the bot is in (that server › Privacy Settings › Direct Messages), and have turned them on in their account page. Challenges and results are always posted in the ladder channel too.
+- **No "Activity log" link:** it's for server managers (sign out and in again after getting the role) and for the IDs in `LADDER_ADMINS`.
 - **Someone's server is missing when joining on the website:** the bot must be in that server and set up there with `/cadesim-setup`; then they sign out and in again.
 - **The website shows "A flag server" instead of a name:** the bot couldn't read that server's name yet. It retries every 5 minutes; running `/cadesim-setup` again in that server also fixes it.
 - **The website is blank or says the ladder couldn't be loaded:** check the logs, and that `wrangler.toml` still has the `[assets]` section.
