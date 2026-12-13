@@ -1,6 +1,9 @@
 name = "cadesim-ladder"
 main = "src/index.js"
-compatibility_date = "2026-06-01"
+compatibility_date = "2026-12-13"
+# Only cadesim.ostras.net: no ….workers.dev address (turning it off in the dashboard alone is undone by the next deploy)
+workers_dev = false
+preview_urls = false
 
 # Every 5 minutes: registers the slash commands when they change, and counts
 # results nobody confirmed within 24 hours
@@ -31,5 +34,11 @@ DISCORD_PUBLIC_KEY = "89d6e86338d078a5998e4e53eb1638029bf646497374deb870977fcc96
 #   DISCORD_CLIENT_SECRET  Developer Portal > OAuth2 > Reset Secret (website sign-in)
 #   SESSION_SECRET         any long random text (signs the website's sign-in cookies)
 
+# Logs (Cloudflare › your Worker › Logs): the Worker's own errors and warnings, kept 3 days.
+# No record of each request, so players' IP addresses and locations are never stored.
 [observability]
 enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false

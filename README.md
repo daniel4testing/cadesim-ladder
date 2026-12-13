@@ -38,7 +38,7 @@ It runs as a Cloudflare Worker with a D1 database (both free), so there's no ser
 
 ## The leaderboard website
 
-The Worker's address (e.g. `https://cadesim-ladder.YOUR-NAME.workers.dev`) shows the ladder, read live from the same database as the bot:
+The site (https://cadesim.ostras.net) shows the ladder, read live from the same database as the bot:
 
 - the whole alliance, or one server's own ladder (dropdown);
 - duels or team battles;
@@ -121,12 +121,12 @@ The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesi
 3. **Config:** paste the Database ID and Public Key into `wrangler.toml`.
 4. **GitHub:** create a repository and upload all the files, keeping the `src` folder.
 5. **Cloudflare:** Workers & Pages › Create › Import a repository › pick the repo › Deploy. Then Settings › Variables and Secrets › add `DISCORD_BOT_TOKEN` as a **Secret**.
-6. **Interactions URL:** in the Developer Portal › General Information, set **Interactions Endpoint URL** to the Worker's address plus `/interactions`, e.g. `https://cadesim-ladder.YOUR-NAME.workers.dev/interactions`, and save.
+6. **Interactions URL:** in the Developer Portal › General Information, set **Interactions Endpoint URL** to the Worker's address plus `/interactions`, e.g. `https://cadesim.ostras.net/interactions`, and save. (Use your own domain: the Worker doesn't answer on its `….workers.dev` address, `workers_dev = false` in `wrangler.toml`.)
 7. **Invite** the bot to each server with this link (put in your Application ID):
    `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot+applications.commands&permissions=117760`
    That asks for View Channels, Send Messages, Embed Links, Attach Files (screenshots) and Read Message History (to show screenshots on the website).
 8. In each server, a manager runs `/cadesim-setup`. The commands appear within 5 minutes of the first deploy. Press Ctrl+R in Discord if they don't.
-9. **Website sign-in:** in the Developer Portal › **OAuth2**, click **Add Redirect** and enter the Worker's address plus `/auth/callback` (e.g. `https://cadesim-ladder.YOUR-NAME.workers.dev/auth/callback`), then **Save Changes**. On the same page, **Reset Secret** and copy it. In Cloudflare, add it as the Secret `DISCORD_CLIENT_SECRET`, and add a Secret `SESSION_SECRET` with any long random text.
+9. **Website sign-in:** in the Developer Portal › **OAuth2**, click **Add Redirect** and enter the Worker's address plus `/auth/callback` (e.g. `https://cadesim.ostras.net/auth/callback`), then **Save Changes**. On the same page, **Reset Secret** and copy it. In Cloudflare, add it as the Secret `DISCORD_CLIENT_SECRET`, and add a Secret `SESSION_SECRET` with any long random text.
 
 ## Updating from the version without website reporting
 
@@ -140,7 +140,7 @@ For challenges on the website, DMs and the activity log: put your Discord user I
 
 ## When something isn't working
 
-- **Look at the logs first:** Cloudflare › Workers & Pages › cadesim-ladder › **Observability**. Click a row to see what the bot wrote during that run. Logging needs `[observability] enabled = true` in `wrangler.toml`.
+- **Look at the logs first:** Cloudflare › Workers & Pages › cadesim-ladder › **Logs**. Every error and warning the bot writes is kept there for 3 days. Only those are kept, not a record of each visit (`invocation_logs = false` in `wrangler.toml`), so players' IP addresses and locations are never stored.
 - **Commands don't show up:** wait 5 minutes after deploying, then fully quit Discord (from the system tray) and reopen it, or try discord.com/app. Server Settings › Integrations › Cadesim Ladder shows whether the commands are registered. If they aren't, raise `COMMANDS_VERSION` in `src/commands.js` and wait another 5 minutes.
 - **Discord won't save the Interactions Endpoint URL:** the Worker must be deployed first, and `DISCORD_PUBLIC_KEY` in `wrangler.toml` must match the portal.
 - **"Something went wrong" replies:** check the logs. A missing or wrong `database_id` is the usual cause.
