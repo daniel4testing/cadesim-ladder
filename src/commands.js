@@ -1,7 +1,7 @@
 // The slash commands. If you change anything here, raise COMMANDS_VERSION by one
 // so the bot sends the new version to Discord (it checks every 5 minutes).
 
-export const COMMANDS_VERSION = "4";
+export const COMMANDS_VERSION = "5";
 
 const GUILD_ONLY = { contexts: [0], integration_types: [0] }; // servers only, not DMs
 const MANAGERS_ONLY = String(1 << 5); // only shown to people who can Manage Server
@@ -22,7 +22,7 @@ const proof = { type: 11, name: "proof", description: "Screenshot of the Cadesim
 export const COMMANDS = [
   {
     name: "cadesim",
-    description: "The alliance Cadesim ladder",
+    description: "The Cadesim ladder: join, find a duel, report results",
     type: 1,
     ...GUILD_ONLY,
     options: [
@@ -49,10 +49,10 @@ export const COMMANDS = [
         ] },
       { type: 1, name: "ladder", description: "Show the leaderboard",
         options: [
-          { type: 3, name: "scope", description: "The whole alliance, or only this server (alliance if you leave it out)",
-            choices: [{ name: "Alliance", value: "alliance" }, { name: "This server", value: "server" }] },
-          { type: 3, name: "mode", description: "Duels or team battles (duels if you leave it out)",
-            choices: [{ name: "Duels", value: "duel" }, { name: "Team battles", value: "team" }] },
+          { type: 3, name: "scope", description: "Every flag, or only this server's pirates (every flag if you leave it out)",
+            choices: [{ name: "All flags", value: "alliance" }, { name: "This server", value: "server" }] },
+          { type: 3, name: "mode", description: "Team battles or duels (team battles if you leave it out)",
+            choices: [{ name: "Team battles", value: "team" }, { name: "Duels", value: "duel" }] },
         ] },
       { type: 1, name: "stats", description: "A player's ratings and record",
         options: [player("pirate", "Who to look up (you if you leave it out)")] },

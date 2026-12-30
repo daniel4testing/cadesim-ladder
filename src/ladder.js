@@ -1,4 +1,4 @@
-// The Cadesim ladder: one alliance-wide ladder shared by every server the bot is in.
+// The Cadesim ladder: one ladder shared by every server the bot is in.
 // Players register once (tied to their Discord user ID, so they're the same pirate
 // everywhere), report results, the other side confirms, and everyone gets an Elo rating.
 // Duels and team battles are rated separately. The server a pirate registers in is
@@ -6,6 +6,8 @@
 
 import { COMMANDS, COMMANDS_VERSION } from "./commands.js";
 import { all, one, run, stmt, marks, logActivity } from "./db.js";
+import { card, COLOUR, SITE } from "./look.js";
+import { shownGoals } from "./goals.js";
 import { api, message, privately, update, userOf, isManager, postWithFile, PROOF_TYPES, PROOF_MAX_BYTES, linkExpiry, dm } from "./discord.js";
 
 export const START_RATING = 1050; // the middle of Respected
@@ -63,7 +65,7 @@ export async function handle(i, env, origin, ctx) {
       case "queue": return await queue(i, env);
       case "duel": return await report(i, env, "duel", opts, ctx);
       case "team": return await report(i, env, "team", opts, ctx);
-      case "ladder": return await ladder(i, env, opts.scope || "alliance", opts.mode || "duel", origin);
+      case "ladder": return await ladder(i, env, opts.scope || "alliance", opts.mode || "team", origin);
       case "stats": return await stats(i, env, opts.pirate ? await playerId(env, opts.pirate) : userOf(i), origin);
       case "resolve": return await resolve(i, env, opts);
     }
@@ -92,10 +94,35 @@ async function setup(i, env) {
      ON CONFLICT (guild_id) DO UPDATE SET channel_id = excluded.channel_id, name = COALESCE(excluded.name, guilds.name),
        setup_by = excluded.setup_by, setup_at = excluded.setup_at, weekly = excluded.weekly`,
     i.guild_id, opts.channel, name, userOf(i), Date.now(), weekly);
-  return privately(`✅ The Cadesim ladder now lives in <#${opts.channel}>.\n` +
-    (weekly ? "This server's ladder will be posted there every Monday.\n" : "The weekly ladder post is off.\n") +
-    `Make sure I can see that channel and post messages and files in it. Players join with \`/cadesim register\` or by signing in on the website.`);
+  const done = `The Cadesim ladder now lives in <#${opts.channel}>. ` +
+    (weekly ? "This server's ladder will be posted there every Monday." : "The weekly ladder post is off.");
+  // Discord says what I'm allowed to do in the channel they picked
+  const allowed = BigInt(i.data.resolved?.channels?.[opts.channel]?.app_permissions ?? "0");
+  const missing = i.data.resolved?.channels?.[opts.channel]?.app_permissions == null ? [] : NEEDED.filter(([bit]) => !(allowed & (1n << 3n)) && !(allowed & bit)).map(([, label]) => label);
+  if (!missing.length) {
+    try {
+      await api(env, `/channels/${opts.channel}/messages`, "POST", { embeds: [welcomeCard()], allowed_mentions: { parse: [] } });
+      return privately(`${done}\nI've posted how to join there. Pin it if you like.`);
+    } catch (err) {
+      console.error(`Couldn't post the welcome in ${opts.channel}:`, err.message);
+    }
+  }
+  return privately(`${done}\n**But I can't work there yet.** ${missing.length ? `In that channel's settings, under Permissions, give me: **${missing.join(", ")}**.` : "Check that I can see that channel and post messages and files in it."} Then run \`/cadesim-setup\` again.`);
 }
+
+// What the bot needs in the ladder channel, in the words of Discord's own settings
+const NEEDED = [[1n << 10n, "View Channel"], [1n << 11n, "Send Messages"], [1n << 14n, "Embed Links"], [1n << 15n, "Attach Files"], [1n << 16n, "Read Message History"]];
+
+const welcomeCard = () => card({
+  title: "The Cadesim Ladder is here", url: SITE, image: "welcome",
+  text: "Fight in Cadesim, report the result, and climb. Every flag shares one ladder, and each flag has its own list too.",
+  fields: [
+    { name: "Join", value: "`/cadesim register`, or sign in at the [website](" + SITE + ")" },
+    { name: "Find a fight", value: "`/cadesim queue` to look for a duel, or `/cadesim challenge` to call someone out" },
+    { name: "Report it", value: "`/cadesim team` or `/cadesim duel`. The other side can confirm or dispute it, and it counts by itself after a day." },
+    { name: "See the ladder", value: "`/cadesim ladder`, `/cadesim stats`, or the [website](" + SITE + ")" },
+  ],
+});
 
 // ---------- /cadesim register ----------
 
@@ -107,14 +134,15 @@ async function register(i, env, raw) {
   const who = i.member?.user || i.user;
   const result = await savePlayer(env, { userId: who.id, username: who.username, name, home: i.guild_id, actor: who.id, via: "Discord" });
   if (result.created) {
-    return message(`⚓ Welcome aboard, **${md(name)}** (@${md(who.username)})! You're on the alliance ladder and this server's ladder, starting at ${START_RATING} (${tier(START_RATING)}).`);
+    return message(null, { embeds: [card({ title: `Welcome aboard, ${md(name)}!`, ship: START_RATING,
+      text: `<@${who.id}> joins the ladder at **${START_RATING}** (${tier(START_RATING)}), sailing for this server.\nLook for a duel with \`/cadesim queue\`, or report a battle with \`/cadesim team\` or \`/cadesim duel\`.` })] });
   }
-  if (result.returned) return message(`⚓ Welcome back, **${md(name)}**! You're on the ladder again, with your old ratings.`);
+  if (result.returned) return message(null, { embeds: [card({ text: `Welcome back, **${md(name)}**! You're on the ladder again, with your old ratings.` })] });
   const changes = [];
   if (result.before.pirate !== name) changes.push(`now goes by **${md(name)}** (was ${md(result.before.pirate)})`);
   if (result.before.home_guild !== i.guild_id) changes.push("moved to this server's ladder, keeping their ratings");
   if (!changes.length) return privately(`You're already registered here as **${md(name)}**.`);
-  return message(`⚓ <@${who.id}> ${changes.join(" and ")}.`);
+  return message(null, { embeds: [card({ text: `<@${who.id}> ${changes.join(" and ")}.` })] });
 }
 
 /** Adds or updates a player, and logs what changed. Used by /cadesim register, the website and admins. */
@@ -159,7 +187,7 @@ export async function dmChallenge(env, ids, text) {
 export async function dmResult(env, matchId, confirmers, reporterName, summary) {
   const origin = await siteOrigin(env);
   for (const id of await wantsDm(env, confirmers, "dm_results")) {
-    await dm(env, id, { content: `⚔️ **Match #${matchId}** was reported by ${reporterName}: ${summary}\n` +
+    await dm(env, id, { content: `**Match #${matchId}** was reported by ${reporterName}: ${summary}\n` +
       `It counts in ${AUTO_CONFIRM_HOURS} hours unless you dispute it.${origin ? ` Confirm or dispute: <${origin}/?me#mine-title>` : ""}\n` +
       "-# You get these because you turned on result DMs on the Cadesim Ladder website." });
   }
@@ -199,7 +227,7 @@ async function admin(i, env, ctx) {
       return privately(`@${md(user.username)} is already on the ladder from another server, so that server's managers manage them.`);
     }
     await savePlayer(env, { userId: id, username: user.username, name, home: i.guild_id, actor: userOf(i), via: "Discord" });
-    return privately(`⚓ **${md(name)}** (@${md(user.username)}) is on the ladder, with this server as their home. They can change their display name with \`/cadesim register\` or on the website.`);
+    return privately(`**${md(name)}** (@${md(user.username)}) is on the ladder, with this server as their home. They can change their display name with \`/cadesim register\` or on the website.`);
   }
 
   if (sub?.name === "duel") {
@@ -213,7 +241,8 @@ async function admin(i, env, ctx) {
     const m = await createMatch(env, { mode: "duel", guild: i.guild_id, channel: i.channel_id, reporter: userOf(i),
       winners: [winner], losers: [loser], confirmers: [winner, loser], source: "admin", ctx });
     if (proof) ctx?.waitUntil(attachProof(env, m.id, i.channel_id, proof));
-    return message(`${m.content}\n*Reported by a server manager on their behalf.*`, { ping: [winner, loser], components: m.components });
+    addNote(m, "Reported by a server manager on their behalf.");
+    return message(m.content, { ping: [winner, loser], embeds: m.embeds, components: m.components });
   }
 
   const target = await one(env, "SELECT * FROM players WHERE user_id = ? AND retired = 0", await playerId(env, opts.pirate) || "");
@@ -227,14 +256,14 @@ async function admin(i, env, ctx) {
     if (!name) return privately(NAME_HELP);
     await run(env, "UPDATE players SET pirate = ? WHERE user_id = ?", name, target.user_id);
     await logActivity(env, { actor: userOf(i), action: "player.renamed", target: target.user_id, guild: i.guild_id, detail: `${target.pirate} → ${name} (by a manager, Discord)` });
-    return privately(`✏️ **${md(target.pirate)}** is now **${md(name)}** on the ladder.`);
+    return privately(`**${md(target.pirate)}** is now **${md(name)}** on the ladder.`);
   }
 
   if (sub?.name === "remove") {
     await run(env, "UPDATE players SET retired = 1 WHERE user_id = ?", target.user_id);
     await run(env, "UPDATE challenges SET status = 'withdrawn' WHERE status = 'open' AND challenger = ?", target.user_id);
     await logActivity(env, { actor: userOf(i), action: "player.removed", target: target.user_id, guild: i.guild_id, detail: `${target.pirate} (Discord)` });
-    return privately(`🗑️ **${md(target.pirate)}** is off the ladders. Their past matches stay. If they come back, \`/cadesim register\` puts them back with their old ratings.`);
+    return privately(`**${md(target.pirate)}** is off the ladders. Their past matches stay. If they come back, \`/cadesim register\` puts them back with their old ratings.`);
   }
   return privately("I don't know that command.");
 }
@@ -304,7 +333,7 @@ async function attachProof(env, matchId, channel, proof) {
     if (!res.ok) throw new Error(`downloading the screenshot answered ${res.status}`);
     const bytes = new Uint8Array(await res.arrayBuffer());
     await saveProof(env, matchId, channel, { bytes, name: proof.name, type: proof.type },
-      { content: `📎 Screenshot for **Match #${matchId}**`, allowed_mentions: { parse: [] } });
+      { content: `Screenshot for **Match #${matchId}**`, allowed_mentions: { parse: [] } });
   } catch (err) {
     console.error(`Couldn't post the screenshot for match ${matchId}:`, err.message);
   }
@@ -331,7 +360,7 @@ async function challenge(i, env, picked, ctx) {
 
   const id = await openChallenge(env, { challenger: me, opponent, guild: i.guild_id, channel: i.channel_id, source: "discord", ctx });
   const msg = await challengeMessage(env, id, me, opponent);
-  return message(msg.content, { ping: [opponent], components: msg.components });
+  return message(msg.content, { ping: [opponent], embeds: msg.embeds, components: msg.components });
 }
 
 /** Records a challenge, logs it and DMs the opponent (if they want). Returns its ID. */
@@ -341,7 +370,7 @@ export async function openChallenge(env, { challenger, opponent, guild, channel,
     guild, channel, challenger, opponent, Date.now(), source)).meta.last_row_id;
   const names = await pirates(env, [challenger, opponent]);
   await logActivity(env, { actor: challenger, action: "challenge.sent", target: opponent, guild, detail: `#${id} (${source === "site" ? "website" : "Discord"})` });
-  const note = dmChallenge(env, [opponent], `⚔️ **${md(names[challenger])}** challenged you to a Cadesim duel! It's open for ${CHALLENGE_HOURS} hours.`);
+  const note = dmChallenge(env, [opponent], `**${md(names[challenger])}** challenged you to a Cadesim duel! It's open for ${CHALLENGE_HOURS} hours.`);
   if (ctx) ctx.waitUntil(note); else await note;
   return id;
 }
@@ -349,9 +378,12 @@ export async function openChallenge(env, { challenger, opponent, guild, channel,
 /** The challenge message in the ladder channel, with Accept / Decline / Withdraw. */
 export async function challengeMessage(env, id, challenger, opponent) {
   const names = await pirates(env, [challenger, opponent]);
+  const r = await ratingsOf(env, "duel", [challenger, opponent]);
+  const who = (id) => `**${md(names[id])}** (${r[id]}, ${tier(r[id])})`;
   return {
-    content: `⚔️ <@${challenger}> (**${md(names[challenger])}**) challenges <@${opponent}> (**${md(names[opponent])}**) to a duel!\n` +
-      `<@${opponent}>, accept or decline below (or on the website). The challenge is open for ${CHALLENGE_HOURS} hours.`,
+    content: `<@${opponent}>, you've been challenged!`,
+    embeds: [card({ title: `${md(names[challenger])} challenges ${md(names[opponent])}`, colour: COLOUR.battle, ship: r[challenger],
+      text: `${who(challenger)} wants a duel with ${who(opponent)}.`, small: `Open for ${CHALLENGE_HOURS} hours. You can also answer on the website.` })],
     components: [row(btn("Accept", `ch:acc:${id}`, 3), btn("Decline", `ch:dec:${id}`, 4), btn("Withdraw", `ch:wd:${id}`, 2))],
   };
 }
@@ -369,10 +401,10 @@ async function queue(i, env) {
     "INSERT INTO challenges (kind, guild_id, channel_id, challenger, status, created_at) VALUES ('queue', ?, ?, ?, 'open', ?)",
     i.guild_id, i.channel_id, me, Date.now())).meta.last_row_id;
 
-  return message(
-    `🎯 **${md(names[me])}** (${rating}, ${tier(rating)}) is looking for a duel!\n` +
-    `First pirate on the ladder to click **Fight me** takes it. Open for ${QUEUE_MINUTES} minutes.`,
-    { components: [row(btn("Fight me", `ch:acc:${id}`, 1), btn("Withdraw", `ch:wd:${id}`, 2))] });
+  return message(null,
+    { embeds: [card({ title: `${md(names[me])} is looking for a duel`, colour: COLOUR.battle, ship: rating,
+      text: `Rated **${rating}** (${tier(rating)}). The first pirate on the ladder to press **Fight me** takes it.`, small: `Open for ${QUEUE_MINUTES} minutes` })],
+      components: [row(btn("Fight me", `ch:acc:${id}`, 1), btn("Withdraw", `ch:wd:${id}`, 2))] });
 }
 
 async function challengeButton(i, env, action, id, extra, ctx) {
@@ -383,7 +415,7 @@ async function challengeButton(i, env, action, id, extra, ctx) {
 
   if (c.status === "open" && Date.now() - c.created_at > life) {
     await run(env, "UPDATE challenges SET status = 'expired' WHERE id = ? AND status = 'open'", id);
-    return update(c.kind === "queue" ? "⌛ This duel request has expired. Post a new one with `/cadesim queue`." : "⌛ This challenge has expired.");
+    return update(c.kind === "queue" ? "This duel request has expired. Post a new one with `/cadesim queue`." : "This challenge has expired.");
   }
 
   if (action === "acc") {
@@ -396,11 +428,11 @@ async function challengeButton(i, env, action, id, extra, ctx) {
     if (!taken.meta.changes) return privately("Someone else just took it.");
     const names = await pirates(env, [c.challenger, user]);
     await logActivity(env, { actor: user, action: "challenge.accepted", target: c.challenger, guild: c.guild_id, detail: `#${id} (Discord)` });
-    ctx?.waitUntil(dmChallenge(env, [c.challenger], `⚔️ **${md(names[user])}** ${c.kind === "queue" ? "took your duel request" : "accepted your challenge"}! Fight in Cadesim, then report the result.`));
+    ctx?.waitUntil(dmChallenge(env, [c.challenger], `**${md(names[user])}** ${c.kind === "queue" ? "took your duel request" : "accepted your challenge"}! Fight in Cadesim, then report the result.`));
     // Let the challenger know (an edited message doesn't notify anyone)
     try {
       await api(env, `/channels/${c.channel_id}/messages`, "POST", {
-        content: `<@${c.challenger}>, **${md(names[user])}** ${c.kind === "queue" ? "took your duel request" : "accepted your challenge"}! ⚔️`,
+        content: `<@${c.challenger}>, **${md(names[user])}** ${c.kind === "queue" ? "took your duel request" : "accepted your challenge"}!`,
         allowed_mentions: { parse: [], users: [c.challenger] },
       });
     } catch (err) {
@@ -415,8 +447,8 @@ async function challengeButton(i, env, action, id, extra, ctx) {
     await run(env, "UPDATE challenges SET status = 'declined' WHERE id = ? AND status = 'open'", id);
     await logActivity(env, { actor: user, action: "challenge.declined", target: c.challenger, guild: c.guild_id, detail: `#${id} (Discord)` });
     const names = await pirates(env, [user]);
-    ctx?.waitUntil(dmChallenge(env, [c.challenger], `🏳️ **${md(names[user])}** declined your challenge.`));
-    return update(`🏳️ <@${c.opponent}> declined the challenge from <@${c.challenger}>.`);
+    ctx?.waitUntil(dmChallenge(env, [c.challenger], `**${md(names[user])}** declined your challenge.`));
+    return update(`<@${c.opponent}> declined the challenge from <@${c.challenger}>.`);
   }
 
   if (action === "wd") {
@@ -440,7 +472,7 @@ async function challengeButton(i, env, action, id, extra, ctx) {
     const m = await createMatch(env, { mode: "duel", guild: c.guild_id, channel: c.channel_id, reporter: user,
       winners: [winner], losers: [loser], confirmers: [other], source: "challenge", ctx });
     await run(env, "UPDATE challenges SET match_id = ? WHERE id = ?", m.id, id);
-    return { type: 7, data: { content: m.content, components: m.components, allowed_mentions: { parse: [] } } };
+    return { type: 7, data: { content: m.content, embeds: m.embeds, components: m.components, allowed_mentions: { parse: [] } } };
   }
   return privately("I don't know that button.");
 }
@@ -449,7 +481,9 @@ export function resultButtons(id, a, b, names) {
   return {
     type: 7,
     data: {
-      content: `⚔️ **${md(names[a])}** vs **${md(names[b])}**: it's on!\nFight in Cadesim, then either of you click who won. The other one confirms.`,
+      content: "",
+      embeds: [card({ title: `${md(names[a])} against ${md(names[b])}: it's on!`, colour: COLOUR.battle,
+        text: "Fight in Cadesim, then one of you presses who won. The other one confirms." })],
       components: [row(btn(`${clip(names[a])} won`, `ch:won:${id}:${a}`, 1), btn(`${clip(names[b])} won`, `ch:won:${id}:${b}`, 1))],
       allowed_mentions: { parse: [] },
     },
@@ -500,7 +534,8 @@ async function report(i, env, mode, opts, ctx) {
     winners: won ? mine : theirs, losers: won ? theirs : mine, confirmers: theirs, source: "discord", ctx,
     bots: won ? { w: myBots, l: theirBots } : { w: theirBots, l: myBots } });
   if (proof) ctx?.waitUntil(attachProof(env, m.id, i.channel_id, proof));
-  return message(m.content + (proof ? "\n📎 The screenshot follows below." : ""), { ping: theirs, components: m.components });
+  if (proof) addNote(m, "The screenshot follows below.");
+  return message(m.content, { ping: theirs, embeds: m.embeds, components: m.components });
 }
 
 export async function createMatch(env, { mode, guild, channel, reporter, winners, losers, confirmers, source = "discord", ctx, bots = { w: 0, l: 0 } }) {
@@ -519,13 +554,26 @@ export async function createMatch(env, { mode, guild, channel, reporter, winners
   if (ctx) ctx.waitUntil(note); else await note;
   return {
     id,
-    content: [
-      `⚔️ **Match #${id}** · ${MODE_NAME[mode]}`,
-      `${list(names, winners, bots.w)} beat ${list(names, losers, bots.l)}`,
-      `${confirmers.map((u) => `<@${u}>`).join(", ")}, please confirm or dispute. It counts automatically in ${AUTO_CONFIRM_HOURS} hours unless disputed.`,
-    ].join("\n"),
+    content: `${confirmers.map((u) => `<@${u}>`).join(", ")}, is this right?`,
+    embeds: [card({ title: `${MODE_NAME[mode]} #${id}`, colour: COLOUR.battle, ship: Math.max(...Object.values(await ratingsOf(env, mode, winners))),
+      text: `${list(names, winners, bots.w)}\nbeat\n${list(names, losers, bots.l)}`, small: `Counts by itself in ${AUTO_CONFIRM_HOURS} hours unless someone disputes it` })],
     components: [row(btn("Confirm", `cs:ok:${id}`, 3), btn("Dispute", `cs:no:${id}`, 4), btn("Cancel", `cs:x:${id}`, 2))],
   };
+}
+
+/** Adds a small line under a reported match's text. */
+export const addNote = (m, note) => { m.embeds[0].description += `\n-# ${note}`; };
+
+/** The card for a match whose state changed. */
+export const matchCard = (match, what, text, colour) => card({ title: `${MODE_NAME[match.mode]} #${match.id} ${what}`, text, colour });
+/** What a disputed match said, and what happens next. */
+export const disputeText = (names, match, players, by) => `Disputed by ${by}.\nReported: ${list(names, side(players, "W"), match.bots_w)} beat ${list(names, side(players, "L"), match.bots_l)}\n` +
+  `A server manager can settle it with \`/cadesim resolve match:${match.id}\`.`;
+
+/** Current ratings by user ID; someone without one yet has the starting rating. */
+async function ratingsOf(env, mode, ids) {
+  const rows = await all(env, `SELECT user_id, rating FROM ratings WHERE mode = ? AND user_id IN (${marks(ids)})`, mode, ...ids);
+  return Object.fromEntries(ids.map((id) => [id, rows.find((r) => r.user_id === id)?.rating ?? START_RATING]));
 }
 
 // ---------- Buttons ----------
@@ -550,7 +598,7 @@ async function button(i, env, ctx) {
     if (!(await claim(env, id, ["pending", "disputed"]))) return privately(`Match #${id} is already settled.`);
     const text = await settle(env, match, players);
     await logActivity(env, { actor: user, action: match.status === "disputed" ? "match.settled" : "match.confirmed", match: id, guild: match.guild_id, detail: "Discord" });
-    return update(`✅ **Match #${id}** · ${MODE_NAME[match.mode]} · confirmed by <@${user}>\n${text}`);
+    return update("", [matchCard(match, "confirmed", `${text}\n-# Confirmed by <@${user}>`, COLOUR.won)]);
   }
   if (action === "no") {
     if (!confirmers.includes(user)) return privately(`Only ${confirmers.map((u) => `<@${u}>`).join(", ")} can dispute this one.`);
@@ -558,16 +606,14 @@ async function button(i, env, ctx) {
     if (!changed.meta.changes) return privately(`Match #${id} can't be disputed any more.`);
     await logActivity(env, { actor: user, action: "match.disputed", match: id, guild: match.guild_id, detail: "Discord" });
     const names = await pirates(env, players.map((p) => p.user_id));
-    return update(`⚠️ **Match #${id}** · ${MODE_NAME[match.mode]} · disputed by <@${user}>\n` +
-      `Reported: ${list(names, side(players, "W"), match.bots_w)} beat ${list(names, side(players, "L"), match.bots_l)}\n` +
-      `A server manager can settle it with \`/cadesim resolve match:${id}\`.`);
+    return update("", [matchCard(match, "disputed", disputeText(names, match, players, `<@${user}>`), COLOUR.lost)]);
   }
   if (action === "x") {
     if (user !== match.reporter && !manager) return privately(`Only <@${match.reporter}>, who reported it, can cancel this one.`);
     const changed = await run(env, "UPDATE matches SET status = 'cancelled', settled_at = ? WHERE id = ? AND status IN ('pending', 'disputed')", Date.now(), id);
     if (!changed.meta.changes) return privately(`Match #${id} is already settled.`);
     await logActivity(env, { actor: user, action: "match.cancelled", match: id, guild: match.guild_id, detail: "Discord" });
-    return update(`🗑️ Match #${id} was cancelled by <@${user}>.`);
+    return update("", [matchCard(match, "cancelled", `Cancelled by <@${user}>.`, COLOUR.quiet)]);
   }
   return privately("I don't know that button.");
 }
@@ -583,7 +629,7 @@ async function resolve(i, env, opts) {
   if (opts.outcome === "cancel") {
     if (!(await claim(env, match.id, ["pending", "disputed"], "cancelled"))) return privately(`Match #${match.id} is already settled.`);
     await logActivity(env, { actor: userOf(i), action: "match.cancelled", match: match.id, guild: match.guild_id, detail: "settled by a manager, Discord" });
-    return message(`🗑️ Match #${match.id} was cancelled by <@${userOf(i)}>.`);
+    return message(null, { embeds: [matchCard(match, "cancelled", `Cancelled by <@${userOf(i)}>.`, COLOUR.quiet)] });
   }
   let players = await all(env, "SELECT * FROM match_players WHERE match_id = ?", match.id);
   if (!(await claim(env, match.id, ["pending", "disputed"]))) return privately(`Match #${match.id} is already settled.`);
@@ -594,7 +640,7 @@ async function resolve(i, env, opts) {
   const text = await settle(env, match, players);
   await logActivity(env, { actor: userOf(i), action: "match.settled", match: match.id, guild: match.guild_id,
     detail: opts.outcome === "reverse" ? "the other side won (Discord)" : "counted as reported (Discord)" });
-  return message(`⚖️ **Match #${match.id}** settled by <@${userOf(i)}>\n${text}`);
+  return message(null, { embeds: [matchCard(match, "settled", `${text}\n-# Settled by <@${userOf(i)}>`, COLOUR.won)] });
 }
 
 // ---------- Every 5 minutes ----------
@@ -610,14 +656,17 @@ export async function autoConfirm(env) {
     const text = await settle(env, match, players);
     await logActivity(env, { actor: null, action: "match.counted", match: match.id, guild: match.guild_id, detail: `not disputed within ${AUTO_CONFIRM_HOURS} hours` });
     if (!byChannel.has(match.channel_id)) byChannel.set(match.channel_id, []);
-    byChannel.get(match.channel_id).push(`**Match #${match.id}** · ${MODE_NAME[match.mode]}\n${text}`);
+    byChannel.get(match.channel_id).push(matchCard(match, "counted", text, COLOUR.won));
   }
   for (const [channel, parts] of byChannel) {
     try {
-      await api(env, `/channels/${channel}/messages`, "POST", {
-        content: `⏱️ Counted automatically (not confirmed within ${AUTO_CONFIRM_HOURS} hours):\n\n${parts.join("\n\n")}`.slice(0, 2000),
-        allowed_mentions: { parse: [] },
-      });
+      // Up to 5 cards a message, to stay under Discord's length limit
+      for (let n = 0; n < parts.length; n += 5) {
+        await api(env, `/channels/${channel}/messages`, "POST", {
+          ...(n ? {} : { content: `Nobody disputed ${parts.length === 1 ? "this result" : "these results"} within ${AUTO_CONFIRM_HOURS} hours, so ${parts.length === 1 ? "it counts" : "they count"}.` }),
+          embeds: parts.slice(n, n + 5), allowed_mentions: { parse: [] },
+        });
+      }
     } catch (err) {
       console.error(`Couldn't post auto-confirmed results in ${channel}:`, err.message);
     }
@@ -637,23 +686,21 @@ export async function weeklyPosts(env) {
     // Marked first, so a server never gets two posts in one week even if posting fails
     await run(env, "UPDATE guilds SET last_weekly = ? WHERE guild_id = ?", week, g.guild_id);
     try {
-      const content = await weeklyText(env, g, origin);
-      if (content) await api(env, `/channels/${g.channel_id}/messages`, "POST", { content, allowed_mentions: { parse: [] } });
+      const embed = await weeklyCard(env, g, origin);
+      if (embed) await api(env, `/channels/${g.channel_id}/messages`, "POST", { embeds: [embed], allowed_mentions: { parse: [] } });
     } catch (err) {
       console.error(`Couldn't post the weekly ladder in ${g.guild_id}:`, err.message);
     }
   }
 }
 
-async function weeklyText(env, g, origin) {
+async function weeklyCard(env, g, origin) {
   const since = Date.now() - 7 * 86400000;
-  const top = await all(env,
+  const topOf = (mode, limit) => all(env,
     `SELECT p.pirate, r.rating, r.wins, r.losses FROM ratings r JOIN players p ON p.user_id = r.user_id
-     WHERE p.home_guild = ? AND p.retired = 0 AND r.mode = 'duel' AND r.games > 0 ORDER BY r.rating DESC LIMIT 5`, g.guild_id);
-  const teamTop = await one(env,
-    `SELECT p.pirate, r.rating FROM ratings r JOIN players p ON p.user_id = r.user_id
-     WHERE p.home_guild = ? AND p.retired = 0 AND r.mode = 'team' AND r.games > 0 ORDER BY r.rating DESC LIMIT 1`, g.guild_id);
-  if (!top.length && !teamTop) return null; // nobody ranked here yet
+     WHERE p.home_guild = ? AND p.retired = 0 AND r.mode = ? AND r.games > 0 ORDER BY r.rating DESC, r.games DESC LIMIT ${limit}`, g.guild_id, mode);
+  const teams = await topOf("team", 5), duels = await topOf("duel", 3);
+  if (!teams.length && !duels.length) return null; // nobody ranked here yet
 
   const climber = await one(env,
     `SELECT p.pirate, SUM(mp.after_rating - mp.before_rating) AS gain FROM match_players mp
@@ -668,22 +715,25 @@ async function weeklyText(env, g, origin) {
      JOIN players p ON p.user_id = mp.user_id
      WHERE x.status = 'confirmed' AND x.settled_at >= ? AND p.home_guild = ?`, since, g.guild_id);
   const everyone = await one(env, "SELECT COUNT(*) AS n FROM matches WHERE status = 'confirmed' AND settled_at >= ?", since);
+  const goals = (await shownGoals(env)).filter((x) => x.state === "running");
 
-  const medal = ["🥇", "🥈", "🥉", "4.", "5."];
-  const lines = [`📜 **Weekly Cadesim log** for ${g.name ? md(g.name) : "this server"}`, ""];
-  if (top.length) {
-    lines.push("**Top duelists**");
-    top.forEach((r, n) => lines.push(`${medal[n]} **${md(r.pirate)}** · ${r.rating} ${tier(r.rating)} · ${r.wins}–${r.losses}`));
-  }
-  if (teamTop) lines.push("", `🛡️ Team battle leader: **${md(teamTop.pirate)}** (${teamTop.rating}, ${tier(teamTop.rating)})`);
-  lines.push("");
-  if (climber && climber.gain > 0) lines.push(`📈 Biggest climber this week: **${md(climber.pirate)}** +${climber.gain}`);
-  if (streak) lines.push(`🔥 Longest streak: **${md(streak.pirate)}**, ${streak.streak} ${streak.mode === "duel" ? "duels" : "team battles"} won in a row`);
-  lines.push(ours.n
-    ? `⚔️ ${ours.n} battle${ours.n === 1 ? "" : "s"} with our pirates this week, ${everyone.n} across the alliance`
-    : `⚓ A quiet week here (${everyone.n} battle${everyone.n === 1 ? "" : "s"} across the alliance). Fancy a duel? Try \`/cadesim queue\`.`);
-  if (origin) lines.push("", `🌐 Full ladder: <${origin}/?server=${g.guild_id}>`);
-  return lines.join("\n").slice(0, 2000);
+  const lines = (rows) => rows.map((r, n) => `${n + 1}. **${md(r.pirate)}** ${r.rating}, ${tier(r.rating)} (${r.wins} won, ${r.losses} lost)`).join("\n");
+  const battles = (n) => `${n} battle${n === 1 ? "" : "s"}`;
+  return card({
+    title: `This week on ${g.name ? `${md(g.name)}'s` : "this server's"} ladder`,
+    ...(origin ? { url: `${origin}/?server=${g.guild_id}` } : {}),
+    ship: (teams[0] || duels[0]).rating,
+    text: ours.n ? `${battles(ours.n)} with our pirates, ${everyone.n} across all flags.`
+      : `A quiet week here, with ${battles(everyone.n)} across all flags. Look for a duel with \`/cadesim queue\`.`,
+    fields: [
+      ...(teams.length ? [{ name: "Team battles", value: lines(teams) }] : []),
+      ...(duels.length ? [{ name: "Duels", value: lines(duels) }] : []),
+      ...(climber && climber.gain > 0 ? [{ name: "Biggest climber", value: `**${md(climber.pirate)}** +${climber.gain}`, inline: true }] : []),
+      ...(streak ? [{ name: "Longest streak", value: `**${md(streak.pirate)}**, ${streak.streak} ${streak.mode === "duel" ? "duels" : "team battles"} won in a row`, inline: true }] : []),
+      ...goals.map((x) => ({ name: "Goal", value: `${x.count} of ${x.target} battles. ${x.reached ? "Unlocked" : "Unlocks"}: ${md(x.prize)}` })),
+    ],
+    ...(origin ? { small: "Click the title for the whole ladder" } : {}),
+  });
 }
 
 // Fills in Discord usernames for players who registered before usernames were kept (a few per run)
@@ -789,7 +839,7 @@ export async function settle(env, match, players) {
     for (const id of ids) {
       const { before, after } = changes[id];
       const diff = after - before;
-      const rank = tier(after) !== tier(before) ? (after > before ? ` · ⬆️ now **${tier(after)}**` : ` · now ${tier(after)}`) : "";
+      const rank = tier(after) !== tier(before) ? (after > before ? `, now **${tier(after)}**!` : `, now ${tier(after)}`) : "";
       lines.push(`**${md(names[id])}** ${before} → **${after}** (${diff >= 0 ? "+" : "−"}${Math.abs(diff)})${rank}`);
     }
   }
@@ -806,22 +856,23 @@ async function ladder(i, env, scope, mode, origin) {
      WHERE r.mode = ? AND r.games > 0 ORDER BY r.rating DESC, r.games DESC`,
     ...(scope === "server" ? [i.guild_id] : []), mode);
 
-  const where = scope === "server" ? "this server's" : "the alliance";
+  const where = scope === "server" ? "this server's" : "the";
   if (!rows.length) return privately(`Nobody is on ${where} ${mode === "duel" ? "duel" : "team battle"} ladder yet. Report a result with \`/cadesim ${mode}\`.`);
 
-  const line = (row, n) => `\`${String(n + 1).padStart(2)}.\` **${md(row.pirate)}** · ${row.rating} ${tier(row.rating)} · ${row.wins}–${row.losses}` +
-    (row.games < PROVISIONAL_GAMES ? " · *provisional*" : "");
+  const line = (row, n) => `\`${String(n + 1).padStart(2)}\` **${md(row.pirate)}** ${row.rating}, ${tier(row.rating)} (${row.wins} won, ${row.losses} lost)` +
+    (row.games < PROVISIONAL_GAMES ? " *new*" : "");
   const lines = rows.slice(0, LADDER_SIZE).map(line);
   const mine = rows.findIndex((row) => row.user_id === me);
   if (mine >= LADDER_SIZE) lines.push("…", line(rows[mine], mine));
 
   return message(null, {
     embeds: [{
-      title: `🏴‍☠️ ${scope === "server" ? "Server" : "Alliance"} ladder · ${mode === "duel" ? "Duels" : "Team battles"}`,
+      title: `${mode === "duel" ? "Duels" : "Team battles"}, ${scope === "server" ? "this server" : "all flags"}`,
       ...(origin ? { url: `${origin}/?mode=${mode}${scope === "server" ? `&server=${i.guild_id}` : ""}` } : {}),
       description: lines.join("\n"),
-      color: scope === "server" ? 0x1f6870 : 0xa87418,
-      footer: { text: `${rows.length} pirate${rows.length === 1 ? "" : "s"} ranked · click the title for the full ladder` },
+      color: COLOUR.plain,
+      thumbnail: card({ ship: rows[0].rating }).thumbnail,
+      footer: { text: `${rows.length} pirate${rows.length === 1 ? "" : "s"} ranked. Click the title for the whole ladder.` },
     }],
   });
 }
@@ -836,7 +887,7 @@ async function stats(i, env, id, origin) {
   if (!ratings.length) return privately(`**${md(player.pirate)}** hasn't played a ladder match yet.`);
 
   const fields = [];
-  for (const mode of ["duel", "team"]) {
+  for (const mode of ["team", "duel"]) {
     const s = ratings.find((x) => x.mode === mode);
     if (!s) continue;
     const allianceRank = (await one(env,
@@ -846,11 +897,11 @@ async function stats(i, env, id, origin) {
       `SELECT COUNT(*) AS n FROM ratings r JOIN players p ON p.user_id = r.user_id AND p.home_guild = ? AND p.retired = 0
        WHERE r.mode = ? AND r.games > 0 AND r.rating > ?`, player.home_guild, mode, s.rating)).n + 1;
     const where = player.home_guild === i.guild_id ? "here" : "in their home server";
-    const streak = s.streak > 1 ? ` · 🔥 ${s.streak} wins in a row` : s.streak < -1 ? ` · ${-s.streak} losses in a row` : "";
+    const streak = s.streak > 1 ? `, ${s.streak} wins in a row` : s.streak < -1 ? `, ${-s.streak} losses in a row` : "";
     fields.push({
       name: mode === "duel" ? "Duels" : "Team battles",
       value: `**${s.rating}** ${tier(s.rating)}${s.games < PROVISIONAL_GAMES ? " *(provisional)*" : ""}\n` +
-        `#${allianceRank} in the alliance · #${serverRank} ${where}\n${s.wins} won, ${s.losses} lost${streak}`,
+        `Number ${allianceRank} of all flags, number ${serverRank} ${where}\n${s.wins} won, ${s.losses} lost${streak}`,
       inline: true,
     });
   }
@@ -875,17 +926,18 @@ async function stats(i, env, id, origin) {
       name: "Recent matches",
       value: recent.map((m) => {
         const opp = others.filter((o) => o.match_id === m.id && o.side !== m.side).map((o) => o.user_id);
-        return `${m.side === "W" ? "✅" : "❌"} #${m.id} ${MODE_NAME[m.mode]} vs ${list(names, opp)}`;
+        return `${m.side === "W" ? "Won" : "Lost"} against ${list(names, opp)} (${MODE_NAME[m.mode].toLowerCase()} #${m.id})`;
       }).join("\n").slice(0, 1000),
       inline: false,
     });
   }
 
   return message(null, { embeds: [{
-    title: `⚓ ${player.pirate}`,
+    title: md(player.pirate),
     ...(origin ? { url: `${origin}/?id=${id}` } : {}),
     fields,
-    color: 0x1f6870,
+    color: COLOUR.plain,
+    thumbnail: card({ ship: (ratings.find((r) => r.mode === "team") || ratings[0]).rating }).thumbnail,
   }] });
 }
 
@@ -913,8 +965,8 @@ export async function pirates(env, ids) {
 export const side = (players, s) => players.filter((p) => p.side === s).map((p) => p.user_id);
 const plain = (names, ids, bots = 0) => [...ids.map((id) => names[id] || "someone"), ...(bots > 0 ? [botsLabel(bots)] : [])].join(", ");
 const SOURCE_NAME = { discord: "Discord", admin: "a manager, Discord", site: "website", "site-admin": "a manager, website", challenge: "challenge, Discord" };
-/** "🤖 Cadesim bot" / "2 🤖 Cadesim bots" */
-export const botsLabel = (n) => (n > 0 ? (n === 1 ? "🤖 Cadesim bot" : `${n} 🤖 Cadesim bots`) : "");
+/** "a Cadesim bot" / "2 Cadesim bots" */
+export const botsLabel = (n) => (n > 0 ? (n === 1 ? "a Cadesim bot" : `${n} Cadesim bots`) : "");
 export const list = (names, ids, bots = 0) =>
   [...ids.map((id) => `**${md(names[id] || "someone")}**`), ...(bots > 0 ? [botsLabel(bots)] : [])].join(", ");
 export const md = (s) => String(s).replace(/([*_~`|\\[\]])/g, "\\$1");

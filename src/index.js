@@ -1,4 +1,4 @@
-// Cadesim Ladder: a Discord bot for one alliance-wide Cadesim ladder, shared by
+// Cadesim Ladder: a Discord bot for one Cadesim ladder, shared by
 // every server it's added to. Runs as a Cloudflare Worker with a D1 database.
 
 import { verifyRequest, json } from "./discord.js";
@@ -9,6 +9,7 @@ import { run } from "./db.js";
 import { login, callback, logout } from "./auth.js";
 import { handleApi } from "./api.js";
 import { closeGoals } from "./goals.js";
+import { applyProfile } from "./look.js";
 
 let originSaved = false;
 
@@ -37,6 +38,11 @@ export default {
         await registerCommands(env);
       } catch (err) {
         console.error("Couldn't register the commands (will retry):", err.message);
+      }
+      try {
+        await applyProfile(env);
+      } catch (err) {
+        console.error("Couldn't set the bot's picture:", err.message);
       }
       try {
         await autoConfirm(env);
