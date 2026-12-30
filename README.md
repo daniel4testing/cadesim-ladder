@@ -11,13 +11,13 @@ It runs as a Cloudflare Worker with a D1 database (both free), so there's no ser
 - **Who you are is your Discord account.** Each player has a **display name** of their choice (their pirate name, a nickname…), which doesn't have to be unique, and their **Discord @username**, shown underneath so lookalikes can't be confused. Ratings are tied to the Discord account, so a player is the same in every server.
 - **Joining:** sign in on the website with Discord (choose a display name and home server), or `/cadesim register name:...` in Discord. **Server managers can register someone by their Discord user ID** (`/cadesim-admin register` or on the website), for people who haven't joined.
 - **Home server:** a player's home server lists them on its own leaderboard. Changing it (on the website, or `/cadesim register` in another server) keeps their ratings.
-- **Finding a duel:** challenge someone with the **⚔️ Challenge** button on their page on the website, from your account page, or with `/cadesim challenge` (open for 24 hours). The bot posts it in your home server's ladder channel, pinging them, with Accept / Decline buttons; they can also answer on the website, where an accepted challenge has a **Report result** button with the opponent already filled in. `/cadesim queue` lets anyone on the ladder take you on (open for 1 hour).
+- **Finding a duel:** challenge someone with the **Challenge to a duel** button on their page on the website, from your account page, or with `/cadesim challenge` (open for 24 hours). The bot posts it in your home server's ladder channel, pinging them, with Accept / Decline buttons; they can also answer on the website, where an accepted challenge has a **Report result** button with the opponent already filled in. `/cadesim queue` lets anyone on the ladder take you on (open for 1 hour).
 - **Discord DMs (opt-in):** on the website's account page, players can turn on DMs from the bot for challenges (when they're challenged, and when their challenges are answered) and for results involving them (to confirm or dispute). They're off by default, and only arrive if the player allows DMs from members of a server the bot is in.
 - **Activity log:** every change is recorded: who joined, changed name or home server, registered someone, reported, confirmed, disputed, cancelled or settled a match, results counted automatically, and challenges. Server managers see their own servers' log on the website (**Activity log**); ladder admins (`LADDER_ADMINS` in `wrangler.toml`) see everything. Once accepted, the message shows "*Name* won" buttons: after the fight, either duelist clicks the winner and the other confirms.
-- **Reporting on the website** (**Report a match**): duel or team battle, pick the players by typing their display name or @username, say who won, and add the **screenshot of the Cadesim result** (choose it, drag it in or paste it). The bot posts the result with the screenshot in the reporter's home server's ladder channel, with Confirm / Dispute buttons. **Server managers can report for other players** (e.g. when they forget), including team battles.
+- **Reporting on the website** (**Report a battle**): duel or team battle, pick the players by typing their display name or @username, say who won, and add the **screenshot of the Cadesim result** (choose it, drag it in or paste it). The bot posts the result with the screenshot in the reporter's home server's ladder channel, with Confirm / Dispute buttons. **Server managers can report for other players** (e.g. when they forget), including team battles.
 - **Cadesim bots (uneven teams):** when someone's missing and Cadesim fills their place with a bot, add a **🤖 Cadesim bot** to that team: **+ Add a Cadesim bot** on the website, or `my_bots:` / `their_bots:` in `/cadesim team`. A 3v2 is reported as 3 vs 2 + bot (the teams must still come out equal). A bot counts at a rating of 900 (Distinguished) towards its team's strength, but isn't a player: it has no rating and isn't on the ladder. So a team that wins despite carrying a bot gains a little more, and one that loses with a bot drops a little less. (`BOT_RATING` in `src/ladder.js`.)
 - **Reporting in Discord:** `/cadesim duel` or `/cadesim team`, with an optional `proof:` screenshot. Every player box searches **ladder players** by display name or @username as you type.
-- **Confirming:** results **count automatically after 24 hours unless someone disputes them**. The other side can **Confirm** early or **Dispute**, from the buttons in Discord or under **My matches** on the website. Disputes go to that server's managers, who also see them under My matches.
+- **Confirming:** results **count automatically after 24 hours unless someone disputes them**. The other side can **Confirm** early or **Dispute**, from the buttons in Discord or under **Results waiting** in their account on the website. Disputes go to that server's managers, who also see them there.
 - **Weekly post:** every Monday from 17:00 UTC, each server's ladder channel gets its top 5 duelists, the team battle leader, the week's biggest climber, the longest streak and how many battles were fought. Turn it off with `/cadesim-setup weekly_post:False`.
 - **Two ratings per pirate:** one for duels (1v1) and one for team battles, each with its own leaderboard.
 - **Ratings:** Elo, like chess. Everyone starts at 1050. Beating a stronger opponent earns more, and losing to a weaker one costs more. The first 10 games move faster so new players find their level, and players show as provisional until 5 games.
@@ -40,24 +40,34 @@ It runs as a Cloudflare Worker with a D1 database (both free), so there's no ser
 
 The site (https://cadesim.ostras.net) shows the ladder, read live from the same database as the bot:
 
-- the whole alliance, or one server's own ladder (dropdown);
-- duels or team battles;
-- every pirate's rank, rating, wins and losses, win rate and streak, with medals for the top 3 and each pirate's home server;
-- a search box (display names and @usernames), recent battles with rating changes and their **screenshots**, and the rank guide.
+- the last battle, drawn at the top: each pirate sails their rank's ship, and each flag has its own colour;
+- **goals** set by server managers, with their progress (see below);
+- every flag together, or one flag's own ladder (buttons, and a list when there are many);
+- team battles or duels;
+- every pirate's rank and how far the next one is, rating, wins and losses, win rate or streak, and home server;
+- a search box (display names and @usernames), the battle log with rating changes and **screenshots**, and the rank guide.
 
 **Signed in with Discord**, the website also has:
 
-- **Report a match**, with the screenshot (see above);
-- **My matches**: results you played in or reported that haven't counted yet, to confirm, dispute or cancel; managers also see disputes in their servers;
+- **Report a battle**, with the screenshot (see above);
+- your name, which opens your account. **Results waiting**: results you played in or reported that haven't counted yet, to confirm, dispute or cancel; managers also see disputes in their servers;
 - **Your profile**: change your display name and home server;
-- **Register a player** (server managers): add someone by Discord user ID;
-- **Challenges**: incoming (Accept / Decline), sent (Withdraw), accepted (Report result), and a box to challenge someone; plus a **⚔️ Challenge** button on every player's page;
+- **Manage** (server managers): goals, adding someone by Discord user ID, and the activity log;
+- **Challenges**: incoming (Accept / Decline), sent (Withdraw), accepted (Report result), and a box to challenge someone; plus a **Challenge to a duel** button on every player's page;
 - **Notifications**: the opt-in Discord DMs;
 - **Activity log** (server managers and ladder admins).
 
+### Goals
+
+A server manager sets a goal on the **Manage** page: a number of battles, the first and last day, which battles count (duels, team battles or both), a prize, and whose top wins it (the team battle or the duel ladder). Every flag's battles count together. The website only keeps the count and names the winner: handing over the prize is up to the managers.
+
+- A battle counts on the day it was **reported**, in game time (Pacific), once the result is **confirmed**. Games past the daily limit between the same players don't count, as for ratings.
+- Results reported on the last day can still be confirmed, so a goal closes 25 hours after it ends. Then its count and winner are kept, whatever happens on the ladder later. A dispute still open at that point doesn't count.
+- Only managers of the server a goal was set for can change or remove it. Each server can have 3 goals at once. A finished goal stays on the ladder for two weeks.
+
 Signing in only asks Discord for your identity and your server list (to know which ladder servers you're in, and where you're a manager). It never posts anything for you.
 
-Clicking a player opens their page (`?id=<Discord user ID>`; old `?pirate=Name` links still work): their duel and team ratings with ranks, a chart of their rating over time with the rank lines marked, their best wins, their biggest rival, every battle with its rating change, and a link to their Yoweb page (the ocean is set by `OCEAN` near the bottom of `public/index.html`). `/cadesim stats` in Discord links there too. Links can be shared: `?server=<server ID>` opens one server's ladder and `&mode=team` opens team battles. The `/cadesim ladder` reply in Discord links to the matching page. The page works in light and dark mode and on phones.
+Clicking a player opens their page (`?id=<Discord user ID>`; old `?pirate=Name` links still work): their duel and team ratings with ranks, a chart of their rating over time with the rank lines marked, their best wins, their biggest rival, every battle with its rating change, and a link to their Yoweb page (the ocean is set by `OCEAN` near the top of the script in `public/index.html`). `/cadesim stats` in Discord links there too. Links can be shared: `?server=<server ID>` opens one server's ladder and `mode=duel` opens duels (team battles come first). The `/cadesim ladder` reply in Discord links to the matching page. The page works on phones.
 
 ## Commands
 
@@ -85,12 +95,15 @@ Player boxes (`opponent`, `teammate…`, `pirate`, `winner`, `loser`) search lad
 
 ```
 public/index.html the leaderboard website
+public/art.js     its drawings: ships, sea, rocks and flags, all drawn in code
+public/fonts/     its fonts, Grenze and Grenze Gotisch (SIL Open Font License)
 src/index.js      entry point: receives Discord requests, serves the website's data, runs the 5-minute schedule
 src/ladder.js     everything the ladder does (commands, buttons, ratings, leaderboards)
 src/commands.js   the slash command definitions
 src/db.js         the database tables (created automatically)
 src/discord.js    helpers for talking to Discord (including posting screenshots)
 src/site.js       the data the website shows (/api/ladder and /api/pirate)
+src/goals.js      goals: setting them, counting battles, closing them
 src/auth.js       signing in to the website with Discord (signed session cookies)
 src/api.js        the website's actions: joining, reporting with a screenshot, confirming, admins
 wrangler.toml     Worker settings: website folder, database, schedule, public key
@@ -110,7 +123,7 @@ package.json      project info for Cloudflare's build
 
 Rating rules (starting rating, how fast ratings move, the daily limit, the 24-hour auto-count), how long challenges and queue posts stay open, and when the weekly post goes out are constants at the top of `src/ladder.js`. If you change a **command** in `src/commands.js`, raise `COMMANDS_VERSION` by one so the bot sends the new version to Discord. It checks every 5 minutes.
 
-The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesim-ladder › Explore Data). The tables are `players` (display name, Discord @username, home server, DM settings), `activity` (the activity log), `ratings`, `matches` (including where each screenshot was posted), `match_players`, `challenges`, `guilds` (including each server's name for the website and its weekly post setting) and `meta`. New columns are added to older databases automatically. Screenshots themselves stay in Discord, in the ladder channel; the website asks the bot for a fresh link when showing one.
+The database can be browsed in Cloudflare (Storage & Databases › D1 › cadesim-ladder › Explore Data). The tables are `players` (display name, Discord @username, home server, DM settings), `activity` (the activity log), `ratings`, `matches` (including where each screenshot was posted), `match_players`, `challenges`, `goals`, `guilds` (including each server's name for the website and its weekly post setting) and `meta`. New columns are added to older databases automatically. Screenshots themselves stay in Discord, in the ladder channel; the website asks the bot for a fresh link when showing one.
 
 ---
 

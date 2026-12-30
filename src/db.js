@@ -81,6 +81,25 @@ const SCHEMA = [
     guild_id TEXT,
     detail TEXT)`,
   `CREATE INDEX IF NOT EXISTS activity_by_guild ON activity (guild_id, id)`,
+  // Goals set by server managers: play this many games between two dates to unlock a prize for the
+  // top of the ladder. games: any, duel or team. ladder: duel or team, whose top wins the prize.
+  // closed_at, final_count and winner are filled in once it's over.
+  `CREATE TABLE IF NOT EXISTS goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id TEXT NOT NULL,
+    prize TEXT NOT NULL,
+    target INTEGER NOT NULL,
+    games TEXT NOT NULL,
+    ladder TEXT NOT NULL,
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL,
+    created_by TEXT,
+    created_at INTEGER NOT NULL,
+    removed INTEGER NOT NULL DEFAULT 0,
+    closed_at INTEGER,
+    final_count INTEGER,
+    winner TEXT)`,
+  `CREATE INDEX IF NOT EXISTS goals_by_guild ON goals (guild_id, ends_at)`,
 ];
 
 let ready = false;
