@@ -2,6 +2,7 @@
 
 import { all, one } from "./db.js";
 import { TIERS, tier } from "./ladder.js";
+import { shownGoals } from "./goals.js";
 
 const PROVISIONAL_GAMES = 5;
 const START_RATING = 1050;
@@ -10,6 +11,9 @@ const RECENT = 12;
 const HISTORY = 60;
 
 const tiers = () => TIERS.map(([min, name]) => ({ min: Number.isFinite(min) ? min : null, name }));
+
+/** Every server's name, oldest on the ladder first: a flag's place here gives it its colour. */
+const flagNames = async (env) => (await all(env, "SELECT COALESCE(name, '') AS name FROM guilds ORDER BY rowid")).map((g) => g.name);
 
 export async function ladderData(env, mode, server) {
   const servers = await all(env,
@@ -37,7 +41,7 @@ export async function ladderData(env, mode, server) {
      ORDER BY x.settled_at DESC, x.id DESC LIMIT ${RECENT}`, mode, ...(server ? [server] : []));
   const sides = await sidesOf(env, matches.map((m) => m.id));
   const side = (m, s) => sides.filter((x) => x.match_id === m.id && x.side === s)
-    .map((x) => ({ id: x.user_id, pirate: x.pirate, change: m.rated ? x.after_rating - x.before_rating : null, linked: !x.retired }));
+    .map((x) => ({ id: x.user_id, pirate: x.pirate, home: x.home, rating: x.after_rating, change: m.rated ? x.after_rating - x.before_rating : null, linked: !x.retired }));
 
   return {
     mode,
@@ -57,6 +61,8 @@ export async function ladderData(env, mode, server) {
     })),
     recent: matches.map((m) => ({ id: m.id, at: m.at, rated: Boolean(m.rated), proof: Boolean(m.proof_message), winners: side(m, "W"), losers: side(m, "L"), botsW: m.bots_w || 0, botsL: m.bots_l || 0 })),
     tiers: tiers(),
+    goals: await shownGoals(env),
+    flags: await flagNames(env),
     updated: new Date().toISOString(),
   };
 }
@@ -137,6 +143,7 @@ export async function pirateData(env, { id, name }) {
     bestWins,
     rival: rival ? { id: rival.user_id, pirate: rival.pirate, linked: !rival.retired, wins: rival.wins, losses: rival.games - rival.wins } : null,
     tiers: tiers(),
+    flags: await flagNames(env),
     updated: new Date().toISOString(),
   };
 }
@@ -146,7 +153,7 @@ const link = (s) => ({ id: s.user_id, pirate: s.pirate, linked: !s.retired });
 async function sidesOf(env, ids) {
   if (!ids.length) return [];
   return all(env,
-    `SELECT mp.match_id, mp.user_id, mp.side, mp.before_rating, mp.after_rating, p.pirate, p.retired
-     FROM match_players mp JOIN players p ON p.user_id = mp.user_id
+    `SELECT mp.match_id, mp.user_id, mp.side, mp.before_rating, mp.after_rating, p.pirate, p.retired, COALESCE(g.name, '') AS home
+     FROM match_players mp JOIN players p ON p.user_id = mp.user_id LEFT JOIN guilds g ON g.guild_id = p.home_guild
      WHERE mp.match_id IN (${ids.map(() => "?").join(",")})`, ...ids);
 }

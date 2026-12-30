@@ -4,323 +4,257 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cadesim Ladder</title>
-<meta name="description" content="The alliance's battle navigation rankings, from Cadesim duels and team battles.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚔️</text></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;0,700;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<meta name="description" content="Battle navigation rankings for every flag, from Cadesim duels and team battles.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%230a1114'/><path d='M24 12V90' stroke='%23dcd5c1' stroke-width='9'/><path d='M30 14L88 34L30 56Z' fill='%23a8281c'/></svg>">
+<link rel="preload" href="/fonts/grenze-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/grenze-gotisch-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  /* Fonts: SIL Open Font License, see fonts/LICENSE.txt. latin-ext is only fetched for names that need it. */
+  @font-face { font-family: Grenze; font-weight: 500; font-display: swap; src: url(/fonts/grenze-latin-ext-500-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: Grenze; font-weight: 700; font-display: swap; src: url(/fonts/grenze-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Grenze Gotisch"; font-weight: 600; font-display: swap; src: url(/fonts/grenze-gotisch-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Grenze Gotisch"; font-weight: 800; font-display: swap; src: url(/fonts/grenze-gotisch-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: Grenze; font-weight: 500; font-display: swap; src: url(/fonts/grenze-latin-500-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+  @font-face { font-family: Grenze; font-weight: 700; font-display: swap; src: url(/fonts/grenze-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+  @font-face { font-family: "Grenze Gotisch"; font-weight: 600; font-display: swap; src: url(/fonts/grenze-gotisch-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+  @font-face { font-family: "Grenze Gotisch"; font-weight: 800; font-display: swap; src: url(/fonts/grenze-gotisch-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+
   :root {
-    --water: #14435A;       /* battle board water */
-    --water-deep: #0E3245;
-    --tile: rgba(255, 255, 255, 0.06);
-    --foam: #EAF1EE;        /* page background */
-    --paper: #F7FAF8;       /* table surface */
-    --ink: #13232D;
-    --muted: #5A6B73;
-    --line: #C8D6D3;
-    --brass: #A8761C;
-    --brass-soft: #E9D6A8;
-    --signal: #B23A2E;      /* losses */
-    --gain: #2F7A4E;        /* wins */
-    --serif: "Spectral", Georgia, "Times New Roman", serif;
-    --sans: "Alegreya Sans", "Gill Sans", "Segoe UI", system-ui, sans-serif;
-    color-scheme: light;
+    --ink: #0a1114; --sea: #263d46; --page: #131c20; --field: #223138; --line: #33444b;
+    --bone: #dcd5c1; --dim: #a3aba4; --steel: #8fa6ab;
+    --red: #a8281c;            /* battle only: the winners' ships and Report a battle */
+    --won: #a9c795; --lost: #e79482;
+    --side: max(4vw, 16px);
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --water: #123A4E;
-      --water-deep: #0B2433;
-      --tile: rgba(255, 255, 255, 0.05);
-      --foam: #0D1D26;
-      --paper: #132833;
-      --ink: #E4EEEA;
-      --muted: #9DB0B4;
-      --line: #284451;
-      --brass: #E0B455;
-      --brass-soft: #4A3C1C;
-      --signal: #F08A7A;
-      --gain: #7FCB97;
-      color-scheme: dark;
-    }
-  }
-
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; min-width: 0; }
   [hidden] { display: none !important; }
-  body { margin: 0; background: var(--foam); color: var(--ink); font: 1.0625rem/1.5 var(--sans); }
-  a { color: inherit; }
-  a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
-    outline: 3px solid var(--brass); outline-offset: 2px;
+  body { margin: 0; color-scheme: dark; background: var(--page); color: var(--bone); overflow-x: clip;
+    font: 500 18px/1.35 Grenze, Georgia, serif; font-variant-numeric: lining-nums tabular-nums; }
+  h1, h2, h3, .n, .rt, .tab { font-family: "Grenze Gotisch", Georgia, serif; font-weight: 600; margin: 0; line-height: 1; }
+  h1 { font-weight: 800; font-size: clamp(44px, 5.6vw, 84px); overflow-wrap: anywhere; }
+  h2 { font-size: 34px; margin-bottom: 12px; }
+  ol, ul { list-style: none; margin: 0; padding: 0; }
+  p { margin: 0; }
+  button, input, select { font: inherit; color: inherit; border-radius: 0; }
+  a { color: inherit; text-underline-offset: 3px; text-decoration-color: #8fa6ab99; }
+  a:hover { text-decoration-color: currentColor; }
+  :focus-visible { outline: 3px solid var(--bone); outline-offset: 2px; }
+  small, .sub, .meta, .hint, .note, .detail, .when { display: block; font-size: 15px; line-height: 1.3; color: var(--dim); }
+  .note { font-size: 17px; }
+  .w { color: var(--won); }
+  .l { color: var(--lost); }
+
+  /* Buttons */
+  .btn, .primary, .secondary { display: inline-block; border: 0; font-weight: 700; text-decoration: none; padding: 10px 20px; min-height: 44px; cursor: pointer; background: var(--bone); color: var(--ink); }
+  .btn:hover, .primary:hover { background: #fff; }
+  .btn.fight { background: var(--red); color: #fff; }
+  .btn.fight:hover { background: #bf3426; }
+  .secondary { background: var(--field); color: var(--bone); }
+  .secondary:hover { background: #2f424b; }
+  .secondary.danger { color: var(--lost); }
+  button:disabled { opacity: 0.5; cursor: default; }
+
+  /* The sea at the top */
+  .sea { position: relative; background: var(--sea); container-type: inline-size; --k: 0.0694cqw; overflow: hidden; }
+  .sea > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .head { position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: start; justify-content: space-between; padding: 18px var(--side) 0; }
+  .lede { margin-top: 4px; text-shadow: 0 0 5px var(--sea), 0 0 5px var(--sea); }
+  .back { position: relative; z-index: 1; display: inline-block; padding: 10px 0; font-weight: 700; }
+  .back + h1 { margin-top: -4px; }
+  .account { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .account .link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 700; text-decoration: none; background: var(--ink); color: var(--bone); max-width: 260px; }
+  .account .link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .account .link:hover, .account .link[aria-current] { background: var(--bone); color: var(--ink); }
+  .pic { position: relative; height: calc(312 * var(--k)); }
+  [data-view=pirate] .pic { height: calc(210 * var(--k)); }
+  [data-view=page] .pic { height: 34px; }
+  .boat { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; line-height: 1.1; }
+  .boat .ship { width: calc(var(--w) * var(--u, 1) * var(--k)); height: auto; display: block; overflow: visible; }
+  .boat .who { font-weight: 700; font-size: clamp(14px, 1.45cqw, 20px); white-space: nowrap; position: relative; z-index: 2; padding: 1px 6px; text-decoration: none; text-shadow: 0 0 4px var(--ink), 0 0 4px var(--ink); }
+  .boat.x .who { font-weight: 500; }
+  .boat a:hover { text-decoration: underline; }
+  .boat.x .art { transform: scaleX(-1); }
+  .boat .shot { position: absolute; left: 88%; bottom: 9%; width: calc(105 * var(--u, 1) * var(--k)); }
+  .bob { animation: bob 3.4s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+  @keyframes bob { to { transform: translateY(5px) rotate(1deg); } }
+  @media (prefers-reduced-motion: reduce) { .bob { animation: none; } }
+  .told { position: relative; z-index: 2; background: var(--ink); padding: 10px var(--side); }
+
+  /* Goals: battles played together sail the ship to the prize */
+  .goal { display: grid; grid-template-columns: minmax(190px, 0.8fr) minmax(0, 2fr) minmax(200px, 1fr); gap: 6px 32px; align-items: center; padding: 14px var(--side); border-bottom: 1px solid var(--line); }
+  .goal h2 { font-size: 28px; margin: 0 0 2px; }
+  .goal .prize { font-weight: 700; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+  .route { position: relative; height: 66px; --ship: 72px; --flag: 44px; }
+  .route::before, .route::after { content: ""; position: absolute; left: 0; bottom: 8px; height: 0; }
+  .route::before { right: 0; border-top: 3px dashed #48646e; }
+  .route::after { width: calc((100% - var(--ship) - var(--flag)) * var(--done) + var(--ship) / 2); border-top: 3px solid var(--steel); }
+  .route .sail { position: absolute; z-index: 1; bottom: 5px; left: calc((100% - var(--ship) - var(--flag)) * var(--done)); width: var(--ship); }
+  .route .sail .ship { width: 100%; height: auto; display: block; overflow: visible; }
+  .route .mark { position: absolute; right: 0; bottom: 2px; width: var(--flag); height: 62px; overflow: visible; }
+
+  /* The ladder */
+  main { max-width: 1340px; margin: auto; padding: 24px var(--side) 56px; }
+  #ladder-view { display: grid; gap: 40px 56px; grid-template-columns: minmax(0, 1fr) 310px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: end; }
+  .tab { background: none; border: 0; border-bottom: 4px solid transparent; padding: 4px 0 6px; min-height: 44px; font-size: 36px; color: #8d9a99; cursor: pointer; }
+  .tab[aria-pressed=true] { color: var(--bone); border-color: var(--bone); }
+  .tabs input { margin-left: auto; width: 220px; min-height: 44px; border: 0; border-bottom: 2px solid var(--dim); background: none; padding: 6px 2px; }
+  input::placeholder { color: var(--dim); opacity: 1; }
+  #flags { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+  #flags button, #flags select { background: var(--field); border: 0; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
+  #flags [aria-pressed=true], #flags select.on { background: var(--bone); color: var(--ink); }
+  #flags select { max-width: 220px; }
+  #flags option { background: var(--field); color: var(--bone); }
+  .pen { vertical-align: -1px; margin: 0 2px; }
+  .row { display: grid; grid-template-columns: 32px 84px minmax(0, 1fr) 196px 60px 124px; gap: 12px; align-items: center; }
+  .top { font-size: 15px; color: var(--dim); padding: 8px 0 4px; }
+  .top :nth-child(n+5) { text-align: right; }
+  #rows li { padding: 4px 0; border-top: 1px solid var(--line); }
+  .n { font-size: 28px; text-align: center; }
+  .sh { height: 62px; display: grid; place-items: end center; }
+  .sh .ship { width: calc(var(--w) * var(--s, 0.3) * 1px); height: auto; overflow: visible; }
+  .name { font-weight: 700; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; text-decoration: none; }
+  .name:hover { text-decoration: underline; }
+  .bar { height: 6px; background: #2b3b42; margin-bottom: 4px; }
+  .bar i { display: block; height: 100%; background: var(--steel); }
+  .rt { font-size: 30px; text-align: right; }
+  .wl { text-align: right; }
+  .empty { padding: 22px 0; border-top: 1px solid var(--line); }
+  aside { display: grid; gap: 36px; align-content: start; }
+  aside li, .plain li { border-top: 1px solid var(--line); padding: 9px 0; }
+  #ranks li { display: grid; grid-template-columns: 84px 1fr auto; gap: 12px; align-items: center; padding: 3px 0; }
+  #ranks .sh { --s: 0.265; height: 58px; }
+  .how p + p { margin-top: 8px; }
+  code { font: inherit; font-weight: 700; }
+  footer { border-top: 1px solid var(--line); color: var(--dim); font-size: 15px; padding: 16px var(--side) 28px; }
+
+  /* A pirate's page */
+  #pirate-view { display: grid; gap: 44px; }
+  #challenge { margin-top: 10px; }
+  .cards, .two { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 56px; }
+  .card { border-top: 3px solid var(--bone); padding-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: end; align-content: start; }
+  .card > * { grid-column: 1 / -1; }
+  .card h2 { margin: 0; grid-column: 1; }
+  .card .big { grid-column: 1; font-size: 68px; font-weight: 700; line-height: 0.95; }
+  .card .sh { grid-column: 2; --s: 0.46; height: 92px; }
+  .card .bar { margin: 8px 0 2px; height: 8px; }
+  .course { background: var(--sea); display: block; width: 100%; height: auto; }
+  .chead { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: end; margin-bottom: 10px; }
+  .chead h2 { margin: 0 auto 0 0; }
+  .chead .tab { font-size: 24px; }
+  #history li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; }
+  #history li > b:last-child { font-size: 20px; }
+
+  /* Forms: join, report, account, manage and log */
+  .page { display: grid; gap: 44px; max-width: 760px; }
+  .panel { border-top: 3px solid var(--bone); padding-top: 14px; scroll-margin-top: 12px; }
+  .panel > .note { max-width: 62ch; }
+  #join { max-width: 760px; margin-bottom: 40px; }
+  .form { display: grid; gap: 20px; margin-top: 16px; }
+  .form label, .form .label, legend { display: block; font-weight: 700; margin-bottom: 5px; padding: 0; }
+  .form input:not([type=checkbox]):not([type=file]), .form select { width: 100%; max-width: 420px; min-height: 46px; padding: 8px 12px; background: var(--field); border: 0; border-bottom: 2px solid var(--steel); }
+  .form .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 420px; }
+  .hint { margin-top: 5px; max-width: 60ch; }
+  .msg { font-weight: 700; margin-top: 8px; }
+  .msg:empty { display: none; }
+  .msg.ok { color: var(--won); }
+  .msg.bad { color: var(--lost); }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg button { background: var(--field); border: 0; min-height: 44px; padding: 0 16px; font-weight: 700; cursor: pointer; }
+  .seg [aria-pressed=true] { background: var(--bone); color: var(--ink); }
+  .check { display: flex !important; align-items: flex-start; gap: 10px; font-weight: 500 !important; padding: 5px 0 !important; cursor: pointer; }
+  .check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--bone); }
+  fieldset { border: 0; padding: 0; margin: 0; }
+  .picker { position: relative; max-width: 420px; }
+  .chips, .bot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .chips:not(:empty) { margin-bottom: 8px; }
+  .bot-row { margin-top: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bone); color: var(--ink); font-weight: 700; padding-left: 12px; min-height: 40px; }
+  .chip small { display: inline; color: #4a5355; }
+  .chip.bot { background: var(--field); color: var(--bone); }
+  .chip button { background: none; border: 0; min-width: 40px; min-height: 40px; font-size: 22px; line-height: 1; cursor: pointer; }
+  .results { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; background: var(--ink); max-height: 300px; overflow: auto; }
+  .results button { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); min-height: 44px; padding: 8px 12px; cursor: pointer; }
+  .results button:hover, .results button:focus { background: var(--field); }
+  .results .sub { display: inline; margin-left: 8px; }
+  .results .note { padding: 10px 12px; }
+  .drop { display: grid; place-items: center; gap: 8px; text-align: center; max-width: 420px; min-height: 130px; padding: 16px; border: 2px dashed var(--steel); background: var(--field); cursor: pointer; }
+  .drop.over { border-color: var(--bone); }
+  .drop img { max-width: 100%; max-height: 230px; }
+  .pending { margin-top: 14px; }
+  .pending li { border-top: 1px solid var(--line); padding: 12px 0; }
+  .pending .meta { margin: 2px 0 8px; }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .tag.disputed { color: var(--lost); font-weight: 700; margin-left: 8px; }
+  .log li { display: grid; grid-template-columns: 130px 1fr; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .log .detail { grid-column: 2; }
+
+  @media (max-width: 1180px) { #ladder-view { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 900px) {
+    .goal { grid-template-columns: 1fr 1fr; }
+    .goal .route { grid-column: 1 / -1; grid-row: 2; }
   }
-  .wrap { max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; }
-
-  /* ---------- The battle board header ---------- */
-  .board {
-    color: #F2F6F4;
-    background-color: var(--water);
-    background-image:
-      linear-gradient(var(--tile) 1px, transparent 1px),
-      linear-gradient(90deg, var(--tile) 1px, transparent 1px),
-      radial-gradient(ellipse at 20% 0%, rgba(255,255,255,0.08), transparent 60%),
-      linear-gradient(180deg, var(--water), var(--water-deep));
-    background-size: 44px 44px, 44px 44px, 100% 100%, 100% 100%;
-    border-bottom: 4px solid var(--brass);
-  }
-  .board .wrap { padding-top: 2.25rem; padding-bottom: 1.75rem; }
-  .title { display: flex; align-items: center; gap: 0.9rem; }
-  .mark { width: 3.1rem; height: 3.1rem; flex: none; color: #E9C774; }
-  h1 { margin: 0; font: 700 clamp(2.1rem, 6vw, 3.1rem)/1 var(--serif); letter-spacing: -0.01em; }
-  .lede { margin: 0.4rem 0 0; color: #C9DAD8; font-size: 1.05rem; }
-
-  .controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; margin-top: 1.6rem; }
-  .field { display: flex; flex-direction: column; gap: 0.3rem; }
-  .field label, .field .label { font-size: 0.85rem; color: #C9DAD8; }
-  .modes { display: flex; border: 1px solid rgba(255,255,255,0.35); border-radius: 4px; overflow: hidden; }
-  .modes button {
-    font: 500 0.98rem/1 var(--sans); color: #F2F6F4; background: transparent; cursor: pointer;
-    border: 0; padding: 0.6rem 0.95rem; min-height: 2.5rem;
-  }
-  .modes button + button { border-left: 1px solid rgba(255,255,255,0.35); }
-  .modes button[aria-pressed="true"] { background: #F2F6F4; color: var(--water-deep); }
-  .board select, .board input {
-    font: inherit; font-size: 0.98rem; color: #F2F6F4; background: rgba(0,0,0,0.18);
-    border: 1px solid rgba(255,255,255,0.35); border-radius: 4px; padding: 0.5rem 0.7rem; min-height: 2.5rem;
-  }
-  .board select { max-width: 16rem; }
-  .board select option { color: #13232D; background: #fff; }
-  .board input::placeholder { color: #A9BFBE; }
-  .search { flex: 1; min-width: 12rem; }
-  .search input { width: 100%; }
-
-  /* ---------- Flagship line (the #1 pirate) ---------- */
-  .flagship { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; padding: 1.5rem 0 0.25rem; }
-  .flagship .crown { font: 600 0.95rem/1 var(--sans); color: var(--brass); }
-  .flagship .who { font: 700 clamp(1.6rem, 4.5vw, 2.2rem)/1.1 var(--serif); text-decoration: none; }
-  .flagship .who:hover { text-decoration: underline; }
-  .flagship .what { color: var(--muted); }
-
-  /* ---------- Leaderboard table ---------- */
-  .table-wrap { margin-top: 1rem; overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  caption { text-align: left; padding: 0.9rem 1rem 0.5rem; font-size: 0.9rem; color: var(--muted); caption-side: top; }
-  th { text-align: left; font: 500 0.85rem/1.2 var(--sans); color: var(--muted); padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  tbody tr:last-child td { border-bottom: 0; }
-  th.num, td.num { text-align: right; }
-  .pos { width: 3.25rem; font: 700 1.15rem/1 var(--serif); color: var(--muted); }
-  tr.top .pos { color: var(--brass); }
-  .medal { font-size: 1.15rem; }
-  .pirate { font: 600 1.08rem/1.25 var(--serif); }
-  .pirate a { text-decoration: none; }
-  .pirate a:hover { text-decoration: underline; }
-  .sub { display: block; font: 400 0.85rem/1.3 var(--sans); color: var(--muted); margin-top: 0.1rem; }
-  .prov { font-style: italic; }
-  .rating { font: 700 1.2rem/1 var(--serif); }
-  .standing {
-    display: inline-block; font-size: 0.88rem; font-weight: 500; white-space: nowrap;
-    padding: 0.1rem 0.5rem; border-radius: 3px; border: 1px solid var(--line);
-  }
-  .standing.high { border-color: var(--brass); color: var(--brass); }
-  .standing.peak { background: var(--brass); border-color: var(--brass); color: var(--paper); }
-  .w { color: var(--gain); }
-  .l { color: var(--signal); }
-  .empty { padding: 2.25rem 1rem; text-align: center; color: var(--muted); font: italic 1.15rem/1.5 var(--serif); }
-
-  /* ---------- Recent battles and rank guide ---------- */
-  .lower { display: grid; grid-template-columns: 1.4fr 1fr; gap: 2rem; margin: 2.5rem 0 3rem; }
-  h2 { margin: 0 0 0.75rem; font: 600 1.45rem/1.2 var(--serif); }
-  .battles { list-style: none; margin: 0; padding: 0; }
-  .battles li { padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
-  .battles li:first-child { padding-top: 0; }
-  .battles .line { font: 400 1.02rem/1.4 var(--serif); }
-  .battles .line b { font-weight: 600; }
-  .battles .meta { font-size: 0.88rem; color: var(--muted); margin-top: 0.15rem; }
-  .battles .chg { white-space: nowrap; }
-  .guide { list-style: none; margin: 0; padding: 0; border-left: 3px solid var(--line); }
-  .guide li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0 0.3rem 0.85rem; }
-  .guide .range { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .guide li.peak { font-weight: 700; color: var(--brass); }
-  .note { margin-top: 1rem; font-size: 0.92rem; color: var(--muted); }
-  .note code { font-size: 0.9em; background: var(--paper); border: 1px solid var(--line); border-radius: 3px; padding: 0 0.25rem; }
-
-  /* ---------- Pirate page ---------- */
-  .crumb { display: inline-block; margin-bottom: 0.9rem; color: #C9DAD8; font-size: 0.95rem; text-decoration: none; }
-  .crumb:hover { text-decoration: underline; }
-  .lede a { color: #F2F6F4; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin-top: 1.75rem; }
-  .rating-card { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.1rem; }
-  .rating-card h2 { margin: 0 0 0.35rem; font: 500 0.95rem/1.2 var(--sans); color: var(--muted); }
-  .big { font: 700 2.6rem/1 var(--serif); margin-right: 0.5rem; }
-  .rating-card p { margin: 0.45rem 0 0; color: var(--muted); }
-  .rating-card .rec { color: var(--ink); }
-  .chart-box { margin-top: 2rem; }
-  .chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
-  .chart-head h2 { margin: 0; }
-  .toggle { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-  .toggle button { font: 500 0.9rem/1 var(--sans); color: var(--ink); background: transparent; border: 0; padding: 0.45rem 0.75rem; cursor: pointer; min-height: 2.25rem; }
-  .toggle button + button { border-left: 1px solid var(--line); }
-  .toggle button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-  .chart { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
-  .chart svg { display: block; width: 100%; height: auto; }
-  .chart .band { stroke: var(--line); stroke-dasharray: 3 4; }
-  .chart .band-label { fill: var(--muted); font: 500 11px var(--sans); }
-  .chart .path { fill: none; stroke: var(--brass); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-  .chart .dot { fill: var(--brass); }
-  .chart .dot.loss { fill: var(--signal); }
-  .chart .dot.win { fill: var(--gain); }
-  .chart-note { margin: 0.4rem 0 0; font-size: 0.88rem; color: var(--muted); }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2.25rem; }
-  .plain { list-style: none; margin: 0; padding: 0; }
-  .plain li { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
-  .plain li:last-child { border-bottom: 0; }
-  .history { margin: 2.25rem 0 3rem; }
-  .history li { display: grid; grid-template-columns: 2.25rem 1fr auto; gap: 0.25rem 0.75rem; align-items: baseline; }
-  .history .res { font: 700 1rem/1 var(--serif); }
-  .history .res.w { color: var(--gain); }
-  .history .res.l { color: var(--signal); }
-  .history .when { grid-column: 2; font-size: 0.85rem; color: var(--muted); }
-  .history .delta { grid-row: 1; grid-column: 3; font-variant-numeric: tabular-nums; font-weight: 700; }
-  .rival-score { font: 700 1.8rem/1 var(--serif); }
-  @media (max-width: 44rem) { .two { grid-template-columns: 1fr; } }
-
-  .status { margin-top: 1.25rem; color: var(--muted); }
-
-  /* ---------- Account bar ---------- */
-  .account { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.4rem 1rem; font-size: 0.95rem; color: #C9DAD8; min-height: 1.75rem; }
-  .account a { color: #F2F6F4; text-decoration: none; }
-  .account a:hover { text-decoration: underline; }
-  .account .me-name { color: #F2F6F4; font-weight: 700; }
-  .btn-discord { display: inline-flex; align-items: center; gap: 0.45rem; background: #5865F2; color: #fff !important; border-radius: 4px; padding: 0.35rem 0.8rem; font-weight: 500; }
-  .btn-discord:hover { text-decoration: none !important; background: #4752C4; }
-  .btn-report { border: 1px solid #E9C774; color: #E9C774 !important; border-radius: 4px; padding: 0.3rem 0.75rem; font-weight: 700; }
-  .btn-report:hover { background: rgba(233, 199, 116, 0.12); text-decoration: none !important; }
-
-  /* ---------- Forms (join, report, my matches) ---------- */
-  .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem 1.25rem 1.4rem; margin-top: 1.5rem; }
-  .panel h2 { margin-bottom: 0.4rem; }
-  .panel > p.note:first-of-type { margin-top: 0; }
-  .form { display: grid; gap: 1.1rem; margin-top: 1rem; }
-  .form label, .form .label { display: block; font-weight: 500; margin-bottom: 0.35rem; }
-  .form .hint { font-size: 0.9rem; color: var(--muted); margin: 0.3rem 0 0; }
-  .form input[type="text"], .form select {
-    font: inherit; color: var(--ink); background: var(--foam); border: 1px solid var(--line); border-radius: 4px;
-    padding: 0.55rem 0.7rem; min-height: 2.6rem; width: 100%; max-width: 26rem;
-  }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-  .seg button { font: 500 0.98rem/1 var(--sans); color: var(--ink); background: transparent; border: 0; padding: 0.6rem 1rem; min-height: 2.5rem; cursor: pointer; }
-  .seg button + button { border-left: 1px solid var(--line); }
-  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-  .primary { font: 700 1rem/1 var(--sans); color: var(--paper); background: var(--brass); border: 0; border-radius: 4px; padding: 0.75rem 1.3rem; cursor: pointer; min-height: 2.75rem; }
-  .primary:disabled { opacity: 0.55; cursor: default; }
-  .secondary { font: 500 0.95rem/1 var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 0.5rem 0.85rem; cursor: pointer; min-height: 2.3rem; }
-  .secondary:hover { border-color: var(--ink); }
-  .danger { color: var(--signal); }
-  .msg { margin: 0.75rem 0 0; font-weight: 500; }
-  .msg.ok { color: var(--gain); }
-  .msg.bad { color: var(--signal); }
-
-  /* Player picker */
-  .picker { position: relative; max-width: 26rem; }
-  .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.4rem; }
-  .chip { display: inline-flex; align-items: center; gap: 0.35rem; background: var(--brass-soft); color: var(--ink); border-radius: 999px; padding: 0.2rem 0.3rem 0.2rem 0.7rem; font-size: 0.95rem; }
-  .chip small { color: var(--muted); }
-  .chip button { border: 0; background: transparent; color: var(--ink); cursor: pointer; font-size: 1.05rem; line-height: 1; padding: 0.1rem 0.35rem; border-radius: 999px; }
-  .chip button:hover { background: rgba(0,0,0,0.08); }
-  .results { position: absolute; z-index: 5; left: 0; right: 0; margin: 0.2rem 0 0; padding: 0.25rem; list-style: none;
-    background: var(--paper); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
-  .results button { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); background: transparent; border: 0; border-radius: 4px; padding: 0.45rem 0.6rem; cursor: pointer; }
-  .results button:hover, .results button:focus { background: var(--foam); }
-  .results .sub { display: inline; margin-left: 0.4rem; }
-
-  /* Screenshot drop zone */
-  .drop { display: grid; place-items: center; gap: 0.4rem; text-align: center; max-width: 26rem; min-height: 8rem; padding: 1rem;
-    border: 2px dashed var(--line); border-radius: 6px; background: var(--foam); color: var(--muted); cursor: pointer; }
-  .drop.over { border-color: var(--brass); color: var(--ink); }
-  .drop img { max-width: 100%; max-height: 14rem; border-radius: 4px; }
-  .drop strong { color: var(--ink); }
-
-  /* My matches */
-  .pending { list-style: none; margin: 0.5rem 0 0; padding: 0; }
-  .pending li { padding: 0.85rem 0; border-bottom: 1px solid var(--line); }
-  .pending li:last-child { border-bottom: 0; }
-  .pending .line { font: 400 1.05rem/1.4 var(--serif); }
-  .pending .meta { font-size: 0.9rem; color: var(--muted); margin: 0.15rem 0 0.5rem; }
-  .pending .acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .tag { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 3px; border: 1px solid var(--line); margin-left: 0.4rem; }
-  .tag.disputed { border-color: var(--signal); color: var(--signal); }
-  .shot { font-size: 0.88rem; }
-  .bot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.45rem; max-width: 26rem; }
-  .chip.bot { background: var(--foam); border: 1px dashed var(--line); }
-  .check { display: flex; align-items: flex-start; gap: 0.55rem; font-weight: 400 !important; }
-  .check input { width: 1.1rem; height: 1.1rem; margin-top: 0.2rem; accent-color: var(--brass); }
-  .newcomer { margin: 1.25rem 0 0; padding: 0.7rem 0.9rem; border-left: 3px solid var(--brass); background: var(--paper); }
-  .newcomer a { font-weight: 700; }
-  .challenge-btn { margin-top: 1rem; }
-  .log { list-style: none; margin: 0; padding: 0; }
-  .log li { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.15rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
-  .log .when { color: var(--muted); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
-  .log .what b { font-weight: 600; }
-  .log .detail { grid-column: 2; color: var(--muted); font-size: 0.9rem; }
-  @media (max-width: 36rem) { .log li { grid-template-columns: 1fr; } .log .detail { grid-column: 1; } }
-  footer { border-top: 1px solid var(--line); padding: 1.25rem 0 2rem; font-size: 0.9rem; color: var(--muted); }
-
-  @media (max-width: 44rem) {
-    .lower { grid-template-columns: 1fr; gap: 2.25rem; }
-  }
-  @media (max-width: 36rem) {
-    .col-rate, .col-streak { display: none; }
-    td, th { padding-left: 0.55rem; padding-right: 0.55rem; }
-    .pos { width: 2.5rem; }
-    .board select { max-width: 100%; }
-    .controls .field:not(.search) { flex: 1 1 auto; }
-  }
-  .standing-inline { display: none; }
-  @media (max-width: 26rem) {
-    .col-standing { display: none; }
-    .standing-inline { display: inline; }
+  @media (max-width: 700px) {
+    .sea { --k: 0.142cqw; }
+    .pic { height: calc(400 * var(--k)); }
+    [data-view=pirate] .pic { height: calc(330 * var(--k)); }
+    [data-view=page] .pic { height: 20px; }
+    .head { padding-top: 12px; gap: 8px; }
+    h1 { font-size: 42px; }
+    .lede { font-size: 16px; }
+    .account { gap: 6px; }
+    .btn { padding: 9px 14px; }
+    .account .link { padding: 0 12px; max-width: 170px; }
+    .boat .shot { width: calc(84 * var(--u, 1) * var(--k)); }
+    main { padding-top: 14px; }
+    #ladder-view { gap: 36px; }
+    .goal { grid-template-columns: minmax(0, 1fr); padding-top: 12px; padding-bottom: 12px; }
+    .goal .route { grid-row: auto; height: 56px; --ship: 60px; }
+    .tab { font-size: 30px; }
+    .tabs { gap: 0 24px; }
+    .tabs input { width: 100%; }
+    #flags { gap: 6px; margin-top: 10px; }
+    #flags button, #flags select { padding: 0 10px; font-size: 16px; }
+    #flags select { flex: 1 1 90px; }
+    #flags select.on { flex: 1 0 170px; }
+    .chead h2 { width: 100%; }
+    .top { display: none; }
+    .row { grid-template-columns: 24px 56px minmax(0, 1fr) auto; gap: 2px 10px; }
+    #rows li { padding: 6px 0; }
+    .n { font-size: 22px; }
+    #rows .sh { --s: 0.2; height: 44px; grid-row: 1 / 3; }
+    #rows .n { grid-row: 1 / 3; }
+    #rows .bar, .un, .xs { display: none; }
+    #rows .who { grid-column: 3; grid-row: 1; }
+    #rows .pg { grid-column: 3; grid-row: 2; }
+    #rows .rt { grid-column: 4; grid-row: 1; font-size: 26px; }
+    #rows .wl { grid-column: 4; grid-row: 2; }
+    .cards, .two { grid-template-columns: minmax(0, 1fr); }
+    #history li { grid-template-columns: 42px minmax(0, 1fr) auto; }
+    .log li { grid-template-columns: 1fr; }
+    .log .detail { grid-column: 1; }
   }
 </style>
 </head>
-<body>
-<header class="board">
-  <div class="wrap">
+<body data-view="ladder">
+<header class="sea" id="sea">
+  <svg class="water" id="water" aria-hidden="true" preserveAspectRatio="xMidYMax slice"></svg>
+  <div class="head">
+    <div>
+      <a class="back" id="crumb" href="./" hidden>Back to the ladder</a>
+      <h1 id="title">Cadesim Ladder</h1>
+      <p class="lede" id="lede">Duels and team battles, ranked for every flag.</p>
+      <div id="challenge" hidden><button type="button" class="btn" id="challenge-btn">Challenge to a duel</button></div>
+      <p class="msg" id="challenge-msg" role="status"></p>
+    </div>
     <nav class="account" id="account" aria-label="Your account"></nav>
-    <a class="crumb" id="crumb" href="./" hidden>← Cadesim Ladder</a>
-    <div class="title">
-      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
-        <g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
-          <path d="M12 12 L52 52"/><path d="M52 12 L12 52"/>
-          <path d="M8 18 l10 -10"/><path d="M46 8 l10 10"/>
-        </g>
-        <circle cx="32" cy="32" r="6.5" fill="currentColor"/>
-      </svg>
-      <div>
-        <h1 id="title">Cadesim Ladder</h1>
-        <p class="lede" id="lede">The alliance’s battle navigation rankings</p>
-      </div>
-    </div>
-
-    <div class="controls" id="controls">
-      <div class="field">
-        <span class="label" id="mode-label">Battles</span>
-        <div class="modes" role="group" aria-labelledby="mode-label">
-          <button type="button" data-mode="duel">Duels</button>
-          <button type="button" data-mode="team">Team battles</button>
-        </div>
-      </div>
-      <div class="field">
-        <label for="scope">Ladder</label>
-        <select id="scope"><option value="">Whole alliance</option></select>
-      </div>
-      <div class="field search">
-        <label for="find">Find a pirate</label>
-        <input id="find" type="search" placeholder="Pirate name" autocomplete="off">
-      </div>
-    </div>
   </div>
+  <div class="pic" id="fleet"></div>
+  <p class="told" id="told" hidden></p>
 </header>
+<div id="goals"></div>
 
-<main class="wrap">
+<main>
  <!-- Join the ladder (signed in, not on it yet) -->
  <section class="panel" id="join" hidden aria-labelledby="join-title">
    <h2 id="join-title">Join the ladder</h2>
@@ -328,59 +262,43 @@
    <div class="form">
      <div><label for="join-name">Display name</label><input id="join-name" type="text" maxlength="24" placeholder="e.g. your pirate name" autocomplete="off"></div>
      <div id="join-home-field"><label for="join-home">Home server</label><select id="join-home"></select>
-       <p class="hint">Your home server's ladder lists you; every server sees you on the alliance ladder.</p></div>
+       <p class="hint">Your home server's ladder lists you; everyone sees you under All flags.</p></div>
      <div><button type="button" class="primary" id="join-go">Join the ladder</button><p class="msg" id="join-msg" role="status"></p></div>
    </div>
  </section>
 
- <div id="ladder-view">
-  <p class="newcomer" id="newcomer" hidden>New here? <a id="newcomer-link" href="/auth/login">Join or sign in with Discord</a> to play on the ladder, report matches and challenge people.</p>
-  <p class="flagship" id="flagship" hidden></p>
-  <p class="status" id="status">Reading the ladder…</p>
-
-  <div class="table-wrap" id="table-wrap" hidden>
-    <table>
-      <caption id="caption"></caption>
-      <thead>
-        <tr>
-          <th scope="col" class="pos">#</th>
-          <th scope="col">Pirate</th>
-          <th scope="col" class="col-standing">Rank</th>
-          <th scope="col" class="num">Rating</th>
-          <th scope="col" class="num">Won–lost</th>
-          <th scope="col" class="num col-rate">Win rate</th>
-          <th scope="col" class="num col-streak">Streak</th>
-        </tr>
-      </thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <p class="empty" id="no-match" hidden>No pirate by that name on this ladder.</p>
-  </div>
-
-  <div class="lower">
-    <section aria-labelledby="recent-title">
-      <h2 id="recent-title">Recent battles</h2>
-      <ul class="battles" id="battles"></ul>
-      <p class="note" id="no-battles" hidden>No battles yet. They appear here once a result counts.</p>
-    </section>
-    <section aria-labelledby="guide-title">
-      <h2 id="guide-title">Ranks</h2>
-      <ul class="guide" id="guide"></ul>
-      <p class="note">Everyone starts at 1050. Beating a stronger opponent earns more points. Pirates are marked <i>provisional</i> until they’ve played 5 games. Join with “Join or sign in with Discord” at the top, or with <code>/cadesim register</code> in Discord.</p>
-    </section>
-  </div>
+ <div id="ladder-view" hidden>
+  <section aria-label="Ladder">
+    <div class="tabs">
+      <button type="button" class="tab" data-mode="team">Team battles</button>
+      <button type="button" class="tab" data-mode="duel">Duels</button>
+      <input id="find" type="search" placeholder="Find a pirate" aria-label="Find a pirate" autocomplete="off">
+    </div>
+    <div id="flags" role="group" aria-label="Flag"></div>
+    <div class="row top" aria-hidden="true"><span></span><span></span><span>Pirate</span><span>Rank</span><span>Rating</span><span>Record</span></div>
+    <ol id="rows"></ol>
+    <p class="empty" id="status" role="status">Reading the ladder…</p>
+  </section>
+  <aside>
+    <section><h2>Battle log</h2><ul id="battles"></ul><p class="note" id="no-battles" hidden>No battles yet. They appear here once a result counts.</p></section>
+    <section><h2>Ranks</h2><ul id="ranks"></ul></section>
+    <section class="how" id="how"><h2>How it works</h2>
+      <p>Everyone starts at 1050 points. Beating a stronger opponent earns you more.</p>
+      <p>A rating is <b>provisional</b> until you’ve played 5 battles.</p>
+      <p>To play, join with Discord at the top, or type <code>/cadesim register</code> in your flag’s Discord.</p></section>
+  </aside>
  </div>
 
  <!-- Report a match -->
- <div id="report-view" hidden>
+ <div id="report-view" class="page" hidden>
    <section class="panel" aria-labelledby="report-title">
-     <h2 id="report-title">The match</h2>
+     <h2 id="report-title">The battle</h2>
      <p class="note">The result is posted in your server's ladder channel with the screenshot. The other side can confirm or dispute it; it counts automatically after 24 hours if nobody disputes.</p>
      <div class="form">
        <div><span class="label" id="r-mode-label">Battle</span>
          <div class="seg" role="group" aria-labelledby="r-mode-label"><button type="button" data-rmode="duel" aria-pressed="true">Duel (1v1)</button><button type="button" data-rmode="team" aria-pressed="false">Team battle</button></div></div>
        <div id="r-for-field" hidden><span class="label" id="r-for-label">Reporting</span>
-         <div class="seg" role="group" aria-labelledby="r-for-label"><button type="button" data-rfor="me" aria-pressed="true">A match I played</button><button type="button" data-rfor="others" aria-pressed="false">For other players (manager)</button></div>
+         <div class="seg" role="group" aria-labelledby="r-for-label"><button type="button" data-rfor="me" aria-pressed="true">A battle I fought</button><button type="button" data-rfor="others" aria-pressed="false">For other players (manager)</button></div>
          <div id="r-server-field" hidden style="margin-top:0.6rem"><label for="r-server">Post it in</label><select id="r-server"></select></div></div>
        <div id="r-result-field"><span class="label" id="r-result-label">Result</span>
          <div class="seg" role="group" aria-labelledby="r-result-label"><button type="button" data-rres="won" aria-pressed="true" id="r-won">I won</button><button type="button" data-rres="lost" aria-pressed="false" id="r-lost">I lost</button></div></div>
@@ -393,13 +311,13 @@
          </div>
          <input type="file" id="r-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
          <p class="hint">PNG, JPG, WebP or GIF, up to 8 MB.</p></div>
-       <div><button type="button" class="primary" id="r-go">Report the match</button><p class="msg" id="r-msg" role="status"></p></div>
+       <div><button type="button" class="primary" id="r-go">Report the battle</button><p class="msg" id="r-msg" role="status"></p></div>
      </div>
    </section>
  </div>
 
  <!-- My matches, my profile, and manager tools -->
- <div id="me-view" hidden>
+ <div id="me-view" class="page" hidden>
    <section class="panel" id="profile" hidden aria-labelledby="profile-title">
      <h2 id="profile-title">Your profile</h2>
      <p class="note">Change the name everyone sees on the ladder, or your home server.</p>
@@ -407,9 +325,9 @@
        <div><label for="pf-name">Display name</label><input id="pf-name" type="text" maxlength="24" autocomplete="off"><p class="hint" id="pf-user"></p></div>
        <div><label for="pf-home">Home server</label><select id="pf-home"></select></div>
        <div><button type="button" class="secondary" id="pf-go">Save</button> <a id="pf-page" href="#">See my ladder page</a><p class="msg" id="pf-msg" role="status"></p></div>
-       <fieldset style="border:0;padding:0;margin:0"><legend class="label">Discord DMs from the ladder bot</legend>
+       <fieldset><legend>Discord DMs from the ladder bot</legend>
          <label class="check"><input type="checkbox" id="dm-challenges"> <span>When someone challenges me, and when my challenges are answered</span></label>
-         <label class="check" style="margin-top:0.4rem"><input type="checkbox" id="dm-results"> <span>When someone reports a result involving me (to confirm or dispute it)</span></label>
+         <label class="check"><input type="checkbox" id="dm-results"> <span>When someone reports a result involving me (to confirm or dispute it)</span></label>
          <p class="hint">Off unless you turn them on. Discord only delivers them if you allow DMs from members of a server the bot is in (Privacy settings for that server). Challenges and results are always posted in the ladder channel too.</p>
          <p class="msg" id="dm-msg" role="status"></p></fieldset>
      </div>
@@ -425,13 +343,51 @@
      </div>
    </section>
    <section class="panel" aria-labelledby="mine-title">
-     <h2 id="mine-title">My matches waiting</h2>
+     <h2 id="mine-title">Results waiting</h2>
      <p class="note">Results you reported or played in that haven't counted yet. Server managers also see disputes to settle here.</p>
      <ul class="pending" id="mine"></ul>
-     <p class="note" id="mine-none" hidden>Nothing waiting. <a href="?report">Report a match</a></p>
+     <p class="note" id="mine-none" hidden>Nothing waiting. <a href="?report">Report a battle</a></p>
    </section>
-   <section class="panel" id="admin" hidden aria-labelledby="admin-title">
-     <h2 id="admin-title">Manage players: add someone to the ladder</h2>
+   <p><a class="secondary" href="/auth/logout">Sign out</a></p>
+ </div>
+
+ <!-- Activity log (server managers and ladder admins) -->
+ <div id="log-view" class="page" hidden>
+   <section class="panel" aria-labelledby="log-title">
+     <h2 id="log-title">Everything that happened</h2>
+     <p class="note" id="log-scope"></p>
+     <div class="form" style="margin:0.5rem 0 0.75rem"><div><label for="log-server">Server</label><select id="log-server"></select></div></div>
+     <ul class="log" id="log"></ul>
+     <p class="note" id="log-none" hidden>Nothing logged yet.</p>
+     <button type="button" class="secondary" id="log-more" style="margin-top:14px" hidden>Load older entries</button>
+   </section>
+ </div>
+
+ <!-- Managers: goals, adding someone, and the way to the activity log -->
+ <div id="manage-view" class="page" hidden>
+   <section class="panel" id="goal-admin" aria-labelledby="goal-title">
+     <h2 id="goal-title">Goals</h2>
+     <p class="note">Set a number of battles for every flag to play together. When they get there, the prize is unlocked for the top of the ladder. Everyone sees the progress above the ladder.</p>
+     <ul class="pending" id="g-list"></ul>
+     <h3 id="g-form-title" style="font-size:26px;margin-top:22px">New goal</h3>
+     <div class="form">
+       <div><label for="g-target">Battles to play</label><input id="g-target" type="number" inputmode="numeric" min="1" max="10000" step="1" value="50"></div>
+       <div class="pair">
+         <div><label for="g-start">First day</label><input id="g-start" type="date"></div>
+         <div><label for="g-end">Last day</label><input id="g-end" type="date"></div>
+       </div>
+       <div><label for="g-games">Which battles count</label><select id="g-games"><option value="any">Duels and team battles</option><option value="team">Only team battles</option><option value="duel">Only duels</option></select></div>
+       <div><label for="g-prize">Prize</label><input id="g-prize" type="text" maxlength="80" placeholder="e.g. 100,000 PoE" autocomplete="off"></div>
+       <div><label for="g-ladder">Who wins it</label><select id="g-ladder"><option value="team">The top of the team battle ladder</option><option value="duel">The top of the duel ladder</option></select></div>
+       <div id="g-server-field"><label for="g-server">Set by</label><select id="g-server"></select></div>
+       <div><p id="g-preview" style="max-width:60ch;margin-bottom:12px"></p>
+         <button type="button" class="primary" id="g-go">Start this goal</button> <button type="button" class="secondary" id="g-cancel" hidden>Don’t change it</button>
+         <p class="msg" id="g-msg" role="status"></p>
+         <p class="hint">A battle counts on the day it’s reported, in game time, once the result is confirmed. Only the first 3 a day between the same pirates count, as for ratings.</p></div>
+     </div>
+   </section>
+   <section class="panel" id="admin" aria-labelledby="admin-title">
+     <h2 id="admin-title">Add someone to the ladder</h2>
      <p class="note">For someone who hasn't joined yet. In Discord, turn on Developer Mode (Settings › Advanced), then right-click them › <b>Copy User ID</b>. They can change their display name later.</p>
      <div class="form">
        <div><label for="ad-id">Discord user ID</label><input id="ad-id" type="text" inputmode="numeric" maxlength="20" placeholder="e.g. 123456789012345678" autocomplete="off"></div>
@@ -440,67 +396,45 @@
        <div><button type="button" class="secondary" id="ad-go">Register them</button><p class="msg" id="ad-msg" role="status"></p></div>
      </div>
    </section>
- </div>
-
- <!-- Activity log (server managers and ladder admins) -->
- <div id="log-view" hidden>
-   <section class="panel" aria-labelledby="log-title">
-     <h2 id="log-title">Activity log</h2>
-     <p class="note" id="log-scope"></p>
-     <div class="form" style="margin:0.5rem 0 0.75rem"><div><label for="log-server">Server</label><select id="log-server"></select></div></div>
-     <ul class="log" id="log"></ul>
-     <p class="note" id="log-none" hidden>Nothing logged yet.</p>
-     <button type="button" class="secondary" id="log-more" hidden>Load older entries</button>
+   <section class="panel" aria-labelledby="ml-title">
+     <h2 id="ml-title">Activity log</h2>
+     <p class="note">Who joined, reported, confirmed, disputed, challenged and set goals.</p>
+     <p style="margin-top:14px"><a class="secondary" href="?log">Open the activity log</a></p>
    </section>
  </div>
 
  <div id="pirate-view" hidden>
-  <button type="button" class="primary challenge-btn" id="challenge-btn" hidden>⚔️ Challenge to a duel</button>
-  <p class="msg" id="challenge-msg" role="status"></p>
   <div class="cards" id="cards"></div>
-
-  <section class="chart-box" id="chart-box" aria-labelledby="chart-title">
-    <div class="chart-head">
+  <section id="chart-box" aria-labelledby="chart-title">
+    <div class="chead">
       <h2 id="chart-title">Rating over time</h2>
-      <div class="toggle" id="chart-modes" role="group" aria-label="Which rating">
-        <button type="button" data-mode="duel">Duels</button>
-        <button type="button" data-mode="team">Team battles</button>
-      </div>
+      <button type="button" class="tab" data-chart="team">Team battles</button>
+      <button type="button" class="tab" data-chart="duel">Duels</button>
     </div>
-    <div class="chart" id="chart"></div>
-    <p class="chart-note" id="chart-note"></p>
+    <div id="chart"></div>
+    <small style="margin-top:6px">A cross marks a loss. The ship shows where the rating is now.</small>
   </section>
-
   <div class="two">
-    <section aria-labelledby="best-title">
-      <h2 id="best-title">Best wins</h2>
-      <ul class="plain" id="best"></ul>
-    </section>
-    <section aria-labelledby="rival-title">
-      <h2 id="rival-title">Biggest rival</h2>
-      <div id="rival"></div>
-    </section>
+    <section><h2>Best wins</h2><ul class="plain" id="best"></ul></section>
+    <section><h2>Biggest rival</h2><div id="rival"></div></section>
   </div>
-
-  <section class="history" aria-labelledby="history-title">
-    <h2 id="history-title">Battles</h2>
-    <ul class="plain" id="history"></ul>
-  </section>
+  <section><h2>Battles</h2><ul class="plain" id="history"></ul></section>
  </div>
 </main>
 
-<footer>
-  <div class="wrap" id="updated">Updates every few minutes.</div>
-</footer>
+<footer id="updated">Updates every few minutes.</footer>
 
+<script src="/art.js"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const OCEAN = "emerald"; // pirate names link to their page on this ocean
+  const OCEAN = "emerald"; // pirates' in-game pages are on this ocean
   const params = new URLSearchParams(location.search);
-  let mode = params.get("mode") === "team" ? "team" : "duel";
+  if (params.has("me") && location.hash === "#admin") return location.replace("?manage#admin"); // the old address of "Manage players"
+  let mode = params.get("mode") === "duel" ? "duel" : "team";
   let server = params.get("server") || "";
   let data = null;
+  const view = ["report", "me", "manage", "log"].find((v) => params.has(v)) || (params.get("pirate") || params.get("id") ? "pirate" : "ladder");
 
   function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
@@ -511,16 +445,20 @@
     for (const c of children) if (c != null && c !== "") node.append(c);
     return node;
   }
-  // Names open the pirate's page on this site; their Yoweb page is linked from there
-  const pirateLink = (name, id) => el("a", { href: id ? `?id=${id}` : `?pirate=${encodeURIComponent(name)}` }, name);
+  // Drawings from art.js. Never pass anything a person typed: this is HTML, not text.
+  const drawn = (tag, cls, html) => { const n = el(tag, { class: cls }); n.innerHTML = html; return n; };
+  // Names open the pirate's page on this site; their in-game page is linked from there
+  const pirateLink = (name, id, cls = "") => el("a", { href: id ? `?id=${id}` : `?pirate=${encodeURIComponent(name)}`, ...(cls ? { class: cls } : {}) }, name);
   const yowebLink = (name) => el("a", {
     href: `https://${OCEAN}.puzzlepirates.com/yoweb/pirate.wm?target=${encodeURIComponent(name)}`,
     target: "_blank", rel: "noopener",
-  }, "Yoweb page");
+  }, "In-game page");
   const nameOf = (p) => (p.linked === false ? document.createTextNode(p.pirate) : pirateLink(p.pirate, p.id));
-  const joinNodes = (nodes) => nodes.flatMap((n, k) => (k ? [", ", n] : [n]));
-  const standingClass = (t) => (["Ultimate", "Legendary"].includes(t) ? "standing peak"
-    : ["Grand-Master", "Renowned", "Master"].includes(t) ? "standing high" : "standing");
+  /** "Mira, Tbarry and a Cadesim bot", names linked */
+  const side = (people, bots = 0) => {
+    const nodes = [...people.map(nameOf), ...(bots > 0 ? [bots === 1 ? "a Cadesim bot" : `${bots} Cadesim bots`] : [])];
+    return nodes.flatMap((n, k) => (k ? [k === nodes.length - 1 ? " and " : ", ", n] : [n]));
+  };
   const ago = (ms) => {
     const s = Math.max(0, (Date.now() - ms) / 1000);
     if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
@@ -529,149 +467,217 @@
     return d === 1 ? "yesterday" : `${d} days ago`;
   };
   const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+  const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+  const MODE = { duel: "Duel", team: "Team battle" };
+  const proofLink = (m) => (m.proof ? [" ", el("a", { href: `/api/proof/${m.id}`, target: "_blank", rel: "noopener" }, "Screenshot")] : []);
+  const streakOf = (n) => (n > 1 ? el("span", { class: "w" }, `${n} wins in a row`) : n < -1 ? el("span", { class: "l" }, `${-n} losses in a row`) : null);
+  const small = () => innerWidth <= 700;
+
+  // ----- Ships and flags -----
+  // Each rank sails its own ship. Every flag gets a colour of its own, by its place in the list.
+  const SHIP_OF = { Ultimate: "grand-frigate", Legendary: "grand-frigate", "Grand-Master": "war-frigate", Renowned: "war-frigate", Master: "war-brig", Respected: "dhow", Distinguished: "cutter", Able: "sloop", Piddling: "sloop" };
+  const COLOURS = ["#dba92f", "#5b9a6d", "#4f86d6", "#c9743a", "#9a6fc0", "#3fa3a3", "#c4c9cc", "#b7c25a", "#c77f9b", "#7f94c9"];
+  const colour = (home) => {
+    const n = home ? ((data || profile)?.flags || []).indexOf(home) : -1;
+    return n < 0 ? "#dcd5c1" : COLOURS[n % COLOURS.length];
+  };
+  const GREY = { hull: "#66797f", wood: "#8b9a9c", sail: "#dcd5c1", cutc: "#7d8781", bg: "#131c20", plank: "#131c20", port: "#131c20", stripe: "#a8281c" };
+  const PAINT = { sail: "#dcd5c1", cutc: "#7d8781", bg: "#263d46", foam: "#a9b8b6", sea: 1 };
+  const RED = { ...PAINT, plank: "#dcd5c1", port: "#dcd5c1", hull: "#a8281c", stripe: "#0a1114" };
+  const BLACK = { ...PAINT, plank: "#54707b", port: "#54707b", hull: "#0a1114", stripe: "#a8281c" };
+  const smallShip = (tier, home) => drawn("span", "sh", ART.ship(SHIP_OF[tier] || "sloop", { ...GREY, p: colour(home) }));
+  const pennant = (home) => {
+    const n = drawn("span", "", `<svg class="pen" width="17" height="15" viewBox="0 0 17 15" aria-hidden="true"><path d="M1.5 0V15" stroke="currentColor" stroke-width="2.5"/><path d="M3 1L16 5L3 10Z" fill="${colour(home)}"/></svg>`);
+    return n.firstChild;
+  };
+  const tierAt = (tiers, rating) => tiers.findIndex((t) => t.min === null || rating >= t.min);
+  /** How far to the next rank: { name, left, pct }, or null at the top. */
+  function nextRank(tiers, rating) {
+    const n = tierAt(tiers, rating);
+    if (n < 1) return null;
+    const goal = tiers[n - 1].min, from = tiers[n].min ?? goal - 100;
+    return { name: tiers[n - 1].name, left: goal - rating, pct: Math.max(3, Math.min(100, ((rating - from) / (goal - from)) * 100)) };
+  }
+  const rankBar = (x) => el("div", { class: "bar" }, el("i", { style: `width:${x ? x.pct : 100}%` }));
 
   // ----- Controls -----
-  const modeButtons = [...document.querySelectorAll(".modes button")];
+  const modeButtons = [...document.querySelectorAll(".tab[data-mode]")];
   const paintModes = () => modeButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
   modeButtons.forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode; paintModes(); load(); }));
   paintModes();
-  $("scope").addEventListener("change", () => { server = $("scope").value; load(); });
   $("find").addEventListener("input", () => renderRows());
+  const pickFlag = (id) => { server = id; load(); };
 
   function syncAddress() {
-    const q = new URLSearchParams();
-    if (mode === "team") q.set("mode", "team");
+    const q = new URLSearchParams({ mode });
     if (server) q.set("server", server);
-    const qs = q.toString();
-    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+    history.replaceState(null, "", `?${q}${location.hash}`);
+    try { sessionStorage.setItem("ladder", `?${q}`); } catch {}
   }
 
-  // ----- Rendering -----
+  // ----- The ladder -----
   function render() {
-    const scopeSel = $("scope");
-    scopeSel.replaceChildren(el("option", { value: "" }, "Whole alliance"),
-      ...data.servers.map((s) => el("option", { value: s.id }, `${s.name} (${s.players})`)));
-    scopeSel.value = data.server ? data.server.id : "";
-    server = scopeSel.value;
+    server = data.server ? data.server.id : "";
     syncAddress();
-
-    const where = data.server ? data.server.name : "the alliance";
-    $("lede").textContent = data.server
-      ? `${data.server.name}’s battle navigation rankings`
-      : "The alliance’s battle navigation rankings";
-    document.title = data.server ? `${data.server.name} · Cadesim Ladder` : "Cadesim Ladder";
-
-    const top = data.rows[0];
-    $("flagship").hidden = !top;
-    if (top) {
-      $("flagship").replaceChildren(
-        el("span", { class: "crown" }, `⚓ Top of ${where}, ${mode === "duel" ? "duels" : "team battles"}`),
-        el("span", {}, Object.assign(pirateLink(top.pirate, top.id), { className: "who" })),
-        el("span", { class: "what" }, `${top.rating} · ${top.tier} · ${top.wins}–${top.losses}`)
-      );
-    }
-
-    $("status").hidden = Boolean(data.rows.length);
-    $("status").textContent = data.rows.length ? "" :
-      `Nobody is on ${where === "the alliance" ? "the alliance" : `${where}’s`} ${mode === "duel" ? "duel" : "team battle"} ladder yet. Report a result with “Report a match” above, or /cadesim ${mode} in Discord.`;
-    $("table-wrap").hidden = !data.rows.length;
-    $("caption").textContent = `${data.rows.length} pirate${data.rows.length === 1 ? "" : "s"} ranked in ${mode === "duel" ? "duels" : "team battles"}${data.server ? ` from ${data.server.name}` : " across the alliance"}`;
+    document.title = data.server ? `${data.server.name}, Cadesim Ladder` : "Cadesim Ladder";
+    renderFleet();
+    renderGoals();
+    renderFlags();
     renderRows();
     renderBattles();
-    renderGuide();
+    renderRanks();
     $("updated").textContent = `Updated ${new Date(data.updated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Updates every few minutes.`;
+  }
+
+  // The last battle, drawn: the winners' red ships firing at the losers' burning black ones
+  function renderFleet() {
+    const ph = small(), m = data.recent[0];
+    const { swirl, rocks, gust, prize } = ART;
+    ART.water($("water"), ph, ph ? 720 : 480, ph
+      ? swirl(24, 500, 0.65) + rocks(352, 330, 0.62) + gust(590, 280, 0.6) + prize(345, 560, 0.8)
+      : rocks(720, 205, 0.72) + swirl(64, 300, 0.72) + swirl(1376, 330, 0.8) + gust(1000, 190, 0.7) + prize(706, 385, 0.9));
+    const put = (people, bots, lost) => {
+      const crew = [...people, ...Array(bots).fill(null)].slice(0, 4), n = crew.length;
+      return crew.map((p, i) => {
+        const y = ph ? (n < 2 ? 74 : n === 2 ? [60, 97][i] : n === 3 ? [42, 69, 97][i] : [37, 57, 77, 97][i]) : (n < 2 ? 84 : [70, 97, 64, 97][i]);
+        const x = ph ? (n < 2 ? 19 : n === 2 ? [21, 27][i] : [15, 36, 15, 36][i]) : (n < 2 ? 32 : n === 2 ? [18, 35][i] : n === 3 ? [12, 25, 38][i] : [9, 18.5, 28.5, 38][i]);
+        const u = ph ? [1, 1, 0.74, 0.6, 0.54][n] : [1, 0.95, 0.86, 0.72, 0.62][n];
+        const tier = data.tiers[tierAt(data.tiers, p ? p.rating ?? 1050 : 900)].name; // a bot counts as 900
+        const label = !p ? el("span", { class: "who" }, "Cadesim bot") : p.linked === false ? el("span", { class: "who" }, p.pirate) : pirateLink(p.pirate, p.id, "who");
+        const boat = el("div", { class: `boat${lost ? " x" : ""}`, style: `left:${lost ? 100 - x : x}%;top:${y}%;--u:${u};--d:-${i * 1.3 + (lost ? 0.7 : 0)}s` },
+          label, drawn("span", "art", ART.ship(SHIP_OF[tier], { ...(lost ? BLACK : RED), holes: lost, tilt: lost ? 6 : 0, p: p ? colour(p.home) : "#dcd5c1" })));
+        if (!lost && i % 2 === 0) boat.insertAdjacentHTML("beforeend", ART.shot());
+        return boat;
+      });
+    };
+    $("fleet").replaceChildren(...(m ? [...put(m.winners, m.botsW, false), ...put(m.losers, m.botsL, true)] : []));
+    $("told").hidden = false;
+    $("told").replaceChildren(...(m
+      ? [`Last battle, ${ago(m.at)}: `, el("b", {}, ...side(m.winners, m.botsW)), " beat ", ...side(m.losers, m.botsL), ".", ...proofLink(m)]
+      : [`No ${mode === "duel" ? "duels" : "team battles"} yet${data.server ? ` for ${data.server.name}` : ""}.`]));
+  }
+
+  // ----- Goals -----
+  const day = (d, year = false) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en", { timeZone: "UTC", day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
+  /** "January goal" when it covers exactly one month, otherwise "Goal" */
+  function goalName(g) {
+    const a = new Date(`${g.start}T00:00:00Z`), last = new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+    return a.getUTCDate() === 1 && g.end === last ? `${a.toLocaleDateString("en", { timeZone: "UTC", month: "long" })} goal` : "Goal";
+  }
+  const goalGames = (g, n) => (g.games === "duel" ? plural(n, "duel") : g.games === "team" ? plural(n, "team battle") : plural(n, "battle"));
+  const goalLadder = (g) => (g.ladder === "duel" ? "duel" : "team battle");
+  function goalLine(g) {
+    const left = Math.ceil((g.endsAt - Date.now()) / 86400000);
+    if (g.state === "soon") return `${goalGames(g, g.target)} from ${day(g.start)} to ${day(g.end)}`;
+    if (g.state === "over") return `${g.count} of ${goalGames(g, g.target)}, ended ${day(g.end)}`;
+    if (g.state === "counting") return `${g.count} of ${goalGames(g, g.target)}. Counting the last results.`;
+    return `${g.count} of ${goalGames(g, g.target)}, ${left <= 1 ? "last day" : `${left} days left`}`;
+  }
+  function goalPrizeLine(g) {
+    const who = g.top ? pirateLink(g.top.pirate, g.top.id) : null;
+    if (g.state === "over") return g.reached ? (who ? ["Won by ", who, "."] : ["Unlocked, but nobody was on the ladder."]) : ["Not reached, so the prize stays locked."];
+    const lead = who ? [" In the lead: ", who, "."] : [];
+    return g.reached ? [`Unlocked! It goes to the top of the ${goalLadder(g)} ladder${g.state === "running" ? ` on ${day(g.end)}` : ""}.`, ...lead]
+      : [`Unlocks for the top of the ${goalLadder(g)} ladder.`, ...lead];
+  }
+  function renderGoals() {
+    const order = { running: 0, counting: 1, soon: 2, over: 3 };
+    // Only the latest finished goal, so old ones don't push the ladder down
+    const shown = data.goals.filter((g) => g.state !== "over" || !data.goals.some((o) => o.state === "over" && o.endsAt > g.endsAt));
+    $("goals").replaceChildren(...shown.sort((a, b) => order[a.state] - order[b.state]).slice(0, 3).map((g) => {
+      const done = Math.min(1, g.count / g.target);
+      const route = drawn("div", "route", `<span class="sail">${ART.ship("sloop", { ...GREY, hull: "#a8281c", plank: "#dcd5c1", port: "#dcd5c1", stripe: "#0a1114", p: "#dcd5c1" })}</span>` +
+        `<svg class="mark" viewBox="-46 -106 134 128" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${ART.prize(0, 0, 1).replaceAll("#0a1114", "#8b9a9c")}</svg>`);
+      route.style.setProperty("--done", done);
+      for (const [k, v] of Object.entries({ role: "progressbar", "aria-label": goalName(g), "aria-valuemin": 0, "aria-valuemax": g.target, "aria-valuenow": Math.min(g.count, g.target) })) route.setAttribute(k, v);
+      return el("section", { class: "goal" },
+        el("div", {}, el("h2", {}, goalName(g)), el("p", {}, goalLine(g))),
+        route,
+        el("div", {}, el("p", { class: "prize" }, g.prize), el("small", {}, ...goalPrizeLine(g))));
+    }));
+  }
+
+  // Flags: the busiest few as buttons, the rest in a list
+  function renderFlags() {
+    const by = [...data.servers].sort((a, b) => b.players - a.players), keep = by.slice(0, small() ? 1 : 3), more = by.slice(keep.length);
+    const focused = document.activeElement?.closest?.("#flags") ? document.activeElement.id || document.activeElement.dataset.flag : null;
+    const button = (id, name) => Object.assign(el("button", { type: "button", "data-flag": id || "all", "aria-pressed": String(id === server) }, id ? pennant(name) : null, id ? ` ${name}` : name), { onclick: () => pickFlag(id) });
+    const box = $("flags");
+    box.replaceChildren(button("", "All flags"), ...keep.map((s) => button(s.id, s.name)));
+    if (more.length) {
+      const on = more.some((s) => s.id === server);
+      const select = el("select", { id: "more-flags", "aria-label": "More flags", ...(on ? { class: "on" } : {}) },
+        el("option", { value: "", disabled: "", hidden: "" }, "More flags"), ...more.map((s) => el("option", { value: s.id }, `${s.name} (${s.players})`)));
+      select.value = on ? server : "";
+      select.addEventListener("change", () => pickFlag(select.value));
+      box.append(select);
+    }
+    if (focused) (focused === "more-flags" ? $("more-flags") : box.querySelector(`[data-flag="${focused}"]`))?.focus({ preventScroll: true });
   }
 
   function renderRows() {
     if (!data) return;
-    const q = $("find").value.trim().toLowerCase();
+    const q = $("find").value.trim().toLowerCase().replace(/^@/, "");
     const body = $("rows");
     body.replaceChildren();
-    let shown = 0;
     data.rows.forEach((r, n) => {
-      if (q && !r.pirate.toLowerCase().includes(q) && !(r.username || "").toLowerCase().includes(q.replace(/^@/, ""))) return;
-      shown++;
-      const medal = ["🥇", "🥈", "🥉"][n];
-      const games = r.wins + r.losses;
-      const rate = games ? Math.round((r.wins / games) * 100) : 0;
-      const streak = r.streak > 1 ? `${r.streak} wins` : r.streak < -1 ? `${-r.streak} losses` : "–";
-      const subParts = [
-        r.username ? `@${r.username}` : null,
-        !data.server && r.home ? r.home : null,
-        r.provisional ? "provisional" : null,
-      ].filter(Boolean);
-      body.append(el("tr", { class: n < 3 ? "top" : "" },
-        el("td", { class: "pos" }, medal ? el("span", { class: "medal", "aria-label": `${n + 1}` }, medal) : String(n + 1)),
-        el("td", { class: "pirate" }, pirateLink(r.pirate, r.id),
-          el("span", { class: "sub" },
-            el("span", { class: "standing-inline" }, `${r.tier}${subParts.length ? " · " : ""}`),
-            subParts.length ? el("span", { class: r.provisional && subParts.length === 1 ? "prov" : "" }, subParts.join(" · ")) : null)),
-        el("td", { class: "col-standing" }, el("span", { class: standingClass(r.tier) }, r.tier)),
-        el("td", { class: "num rating" }, String(r.rating)),
-        el("td", { class: "num" }, el("span", { class: "w" }, String(r.wins)), "–", el("span", { class: "l" }, String(r.losses))),
-        el("td", { class: "num col-rate" }, `${rate}%`),
-        el("td", { class: "num col-streak" }, el("span", { class: r.streak > 1 ? "w" : r.streak < -1 ? "l" : "" }, streak))
-      ));
+      if (q && !r.pirate.toLowerCase().includes(q) && !(r.username || "").toLowerCase().includes(q)) return;
+      const x = nextRank(data.tiers, r.rating), games = r.wins + r.losses;
+      const sub = [!data.server && r.home ? r.home : null, r.username ? `@${r.username}` : null].filter(Boolean).join(", ");
+      body.append(el("li", { class: "row" },
+        el("span", { class: "n" }, String(n + 1)),
+        smallShip(r.tier, r.home),
+        el("div", { class: "who" }, pirateLink(r.pirate, r.id, "name"),
+          el("small", { class: "un" }, sub, r.provisional ? (sub ? ", " : "") : "", r.provisional ? el("a", { href: "#how" }, "provisional") : null)),
+        el("div", { class: "pg" }, rankBar(x), el("small", {}, r.tier + (x ? `, ${x.left} to ${x.name}` : ""))),
+        el("span", { class: "rt" }, String(r.rating)),
+        el("small", { class: "wl" },
+          el("span", { class: "w" }, String(r.wins), el("span", { class: "xs" }, " won")), small() ? "–" : ", ",
+          el("span", { class: "l" }, String(r.losses), el("span", { class: "xs" }, " lost")),
+          el("span", { class: "xs" }, el("br"), streakOf(r.streak) || `${Math.round((r.wins / games) * 100)}% won`))));
     });
-    $("no-match").hidden = shown > 0;
+    $("status").hidden = body.children.length > 0;
+    $("status").textContent = data.rows.length ? "No pirate by that name on this ladder."
+      : `No pirates on this ladder yet. ${data.server ? `${data.server.name} joins it with its` : "It starts with the"} first ${mode === "duel" ? "duel" : "team battle"}.`;
   }
-
-  /** "Mira, Tbarry, 🤖 Cadesim bot": players' names (linked) plus any Cadesim bots on that side. */
-  const withBots = (nodes, bots) => (bots > 0 ? [...nodes, ...(nodes.length ? [", "] : []), bots === 1 ? "🤖 Cadesim bot" : `${bots} 🤖 Cadesim bots`] : nodes);
 
   function renderBattles() {
-    const list = $("battles");
-    list.replaceChildren();
     $("no-battles").hidden = data.recent.length > 0;
-    for (const b of data.recent) {
-      const names = (side) => joinNodes(side.map(nameOf));
-      const changes = [...b.winners, ...b.losers]
-        .filter((p) => p.change !== null)
-        .map((p) => el("span", { class: `chg ${p.change >= 0 ? "w" : "l"}` }, `${p.pirate} ${signed(p.change)}`));
-      const meta = el("p", { class: "meta" }, ago(b.at));
-      if (!b.rated) meta.append(" · not rated (daily limit)");
-      if (b.proof) meta.append(" · ", el("a", { class: "shot", href: `/api/proof/${b.id}`, target: "_blank", rel: "noopener" }, "📷 screenshot"));
-      changes.forEach((c) => meta.append(" · ", c));
-      list.append(el("li", {},
-        el("p", { class: "line", style: "margin:0" }, el("b", {}, ...withBots(names(b.winners), b.botsW)), " beat ", ...withBots(names(b.losers), b.botsL)),
-        meta));
-    }
+    $("battles").replaceChildren(...data.recent.slice(0, 8).map((b) => {
+      const changes = [...b.winners, ...b.losers].filter((p) => p.change !== null);
+      return el("li", {}, el("b", {}, ...side(b.winners, b.botsW)), " beat ", ...side(b.losers, b.botsL), ".",
+        el("small", {}, `${ago(b.at).replace(/^y/, "Y")}. `,
+          ...(b.rated ? changes.flatMap((p, k) => [k ? ", " : "", `${p.pirate} `, el("span", { class: p.change >= 0 ? "w" : "l" }, signed(p.change))]) : ["Not rated (daily limit)"]), ".",
+          ...proofLink(b)));
+    }));
   }
 
-  function renderGuide() {
-    const list = $("guide");
-    list.replaceChildren();
-    data.tiers.forEach((t, n) => {
+  function renderRanks() {
+    $("ranks").replaceChildren(...data.tiers.map((t, n) => {
       const above = n > 0 ? data.tiers[n - 1].min : null;
-      const range = t.min === null ? `below ${data.tiers[n - 1].min}` : above === null ? `${t.min}+` : `${t.min}–${above - 1}`;
-      list.append(el("li", { class: n === 0 ? "peak" : "" }, el("span", {}, t.name), el("span", { class: "range" }, range)));
-    });
+      const range = t.min === null ? `below ${above}` : above === null ? `${t.min}+` : `${t.min} to ${above - 1}`;
+      return el("li", {}, smallShip(t.name, ""), el("b", {}, t.name), el("span", {}, range));
+    }));
   }
 
   // ----- Pirate page -----
   const pirate = params.get("pirate");
   const pirateId = params.get("id");
   let profile = null;
-  let chartMode = "duel";
-  const chartButtons = [...document.querySelectorAll("#chart-modes button")];
-  chartButtons.forEach((b) => b.addEventListener("click", () => { chartMode = b.dataset.mode; drawChart(); }));
-
-  function showPirateView() {
-    $("ladder-view").hidden = true;
-    $("controls").hidden = true;
-    $("crumb").hidden = false;
-    $("pirate-view").hidden = false;
-  }
+  let chartMode = "team";
+  const chartButtons = [...document.querySelectorAll("[data-chart]")];
+  chartButtons.forEach((b) => b.addEventListener("click", () => { chartMode = b.dataset.chart; drawChart(); }));
 
   async function loadPirate() {
-    showPirateView();
-    $("title").textContent = pirate || "Player";
+    $("title").textContent = pirate || "Pirate";
     $("lede").textContent = "Loading…";
+    calmSea();
     try {
       const res = await fetch(pirateId ? `/api/pirate?id=${encodeURIComponent(pirateId)}` : `/api/pirate?name=${encodeURIComponent(pirate)}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || `The server answered ${res.status}.`);
       profile = json;
+      $("pirate-view").hidden = false;
       renderPirate();
     } catch (err) {
       $("lede").textContent = err.message;
@@ -679,116 +685,92 @@
     }
   }
 
+  // The sea without a battle: behind a pirate's own ship, and the other pages
+  function calmSea() {
+    const ph = small(), { swirl, rocks, gust } = ART;
+    if (view === "pirate") {
+      ART.water($("water"), ph, ph ? 620 : 400, ph ? swirl(90, 440, 0.7) + rocks(610, 440, 0.6) : rocks(1290, 330, 0.75) + swirl(620, 300, 0.75) + gust(640, 130, 0.6));
+      const best = profile && (profile.ratings.team || profile.ratings.duel);
+      $("fleet").replaceChildren(...(profile ? [el("div", { class: "boat", style: `left:${ph ? 50 : 72}%;top:97%;--u:${ph ? 1.35 : 1.3}` },
+        drawn("span", "art", ART.ship(SHIP_OF[best?.tier] || "dhow", { ...RED, p: colour(profile.home) })))] : []));
+    } else ART.water($("water"), ph, ph ? 330 : 190, ph ? swirl(560, 60, 0.5) : swirl(820, 110, 0.7) + rocks(1010, 150, 0.6));
+  }
+
   function renderPirate() {
     const d = profile;
-    document.title = `${d.pirate} · Cadesim Ladder`;
+    document.title = `${d.pirate}, Cadesim Ladder`;
     $("title").textContent = d.pirate;
-    $("lede").replaceChildren(d.username ? `@${d.username} · ` : "", d.home ? `Sails for ${d.home} · ` : "", yowebLink(d.pirate));
-    if (d.homeId) $("crumb").href = `?server=${encodeURIComponent(d.homeId)}`;
-    $("crumb").textContent = d.home ? `← ${d.home} ladder` : "← Cadesim Ladder";
+    $("lede").replaceChildren(d.username ? `@${d.username}` : "", ...(d.home ? [d.username ? ", sails for " : "Sails for ", pennant(d.home), ` ${d.home}`] : []), d.username || d.home ? ". " : "", yowebLink(d.pirate));
+    calmSea();
 
-    const cards = $("cards");
-    cards.replaceChildren();
-    for (const mode of ["duel", "team"]) {
-      const r = d.ratings[mode];
-      const title = mode === "duel" ? "Duels" : "Team battles";
-      if (!r) {
-        cards.append(el("div", { class: "rating-card" }, el("h2", {}, title), el("p", {}, "No battles yet.")));
-        continue;
-      }
-      const streak = r.streak > 1 ? ` · ${r.streak} wins in a row` : r.streak < -1 ? ` · ${-r.streak} losses in a row` : "";
-      cards.append(el("div", { class: "rating-card" },
-        el("h2", {}, title),
-        el("div", {}, el("span", { class: "big" }, String(r.rating)), el("span", { class: standingClass(r.tier) }, r.tier)),
-        el("p", {}, `#${r.allianceRank} in the alliance${d.home ? ` · #${r.serverRank} in ${d.home}` : ""}${r.provisional ? " · provisional" : ""}`),
-        el("p", { class: "rec" }, el("span", { class: "w" }, `${r.wins} won`), ", ", el("span", { class: "l" }, `${r.losses} lost`), streak)
-      ));
-    }
+    $("cards").replaceChildren(...["team", "duel"].map((m) => {
+      const r = d.ratings[m], title = m === "duel" ? "Duels" : "Team battles";
+      if (!r) return el("section", { class: "card" }, el("h2", {}, title), el("p", { style: "margin-top:12px" }, `No ${title.toLowerCase()} yet.`));
+      const x = nextRank(d.tiers, r.rating), streak = streakOf(r.streak);
+      return el("section", { class: "card" }, el("h2", {}, title), el("span", { class: "big" }, String(r.rating)), smallShip(r.tier, d.home), rankBar(x),
+        el("p", {}, el("b", {}, r.tier), x ? `, ${x.left} to ${x.name}` : ""),
+        el("p", {}, `Number ${r.allianceRank} of all flags${d.home ? `, number ${r.serverRank} in ${d.home}` : ""}`),
+        el("p", {}, el("span", { class: "w" }, `${r.wins} won`), ", ", el("span", { class: "l" }, `${r.losses} lost`), ...(streak ? [", ", streak] : []), r.provisional ? " (provisional)" : ""));
+    }));
 
-    // Show the chart for whichever mode they've played (duels first)
-    const modes = ["duel", "team"].filter((m) => d.history[m]);
+    const modes = ["team", "duel"].filter((m) => d.history[m]);
     $("chart-box").hidden = !modes.length;
     if (modes.length && !modes.includes(chartMode)) chartMode = modes[0];
-    $("chart-modes").hidden = modes.length < 2;
+    chartButtons.forEach((b) => { b.hidden = modes.length < 2; });
     drawChart();
 
-    const best = $("best");
-    best.replaceChildren();
-    if (!d.bestWins.length) best.append(el("li", { class: "note" }, "No wins yet."));
-    for (const w of d.bestWins) {
-      best.append(el("li", {}, "Beat ", ...joinNodes(w.opponents.map(nameOf)),
-        el("span", { class: "sub" }, `${w.mode === "duel" ? "Duel" : "Team battle"} · they were at ${w.opponentRating} · ${ago(w.at)}`)));
-    }
+    $("best").replaceChildren(...(d.bestWins.length ? d.bestWins.map((w) => el("li", {}, "Beat ", ...side(w.opponents, w.botsAgainst),
+      el("small", {}, `${MODE[w.mode]}, ${ago(w.at)}. They were at ${w.opponentRating}${w.opponents.length > 1 ? " on average" : ""}.`))) : [el("li", {}, "No wins yet.")]));
 
-    const rival = $("rival");
-    rival.replaceChildren();
-    if (!d.rival) rival.append(el("p", { class: "note" }, "No duels yet."));
-    else rival.append(
-      el("p", { style: "margin:0" }, nameOf(d.rival)),
-      el("p", { style: "margin:0.3rem 0 0" }, el("span", { class: "rival-score" }, `${d.rival.wins}–${d.rival.losses}`)),
-      el("p", { class: "note", style: "margin-top:0.2rem" }, `${d.pirate}’s duel record against them`));
+    $("rival").replaceChildren(...(d.rival ? [el("p", {}, nameOf(d.rival)),
+      el("p", {}, "Duels against them: ", el("span", { class: "w" }, `${d.rival.wins} won`), ", ", el("span", { class: "l" }, `${d.rival.losses} lost`))] : [el("p", {}, "No duels yet.")]));
 
-    const hist = $("history");
-    hist.replaceChildren();
-    if (!d.matches.length) hist.append(el("li", { class: "note" }, "No battles yet."));
-    for (const m of d.matches) {
-      const vs = el("span", {}, m.won ? "Beat " : "Lost to ", ...withBots(joinNodes(m.opponents.map(nameOf)), m.botsAgainst));
-      if (m.teammates.length || m.botsWith) vs.append(" with ", ...withBots(joinNodes(m.teammates.map(nameOf)), m.botsWith));
-      hist.append(el("li", {},
-        el("span", { class: `res ${m.won ? "w" : "l"}` }, m.won ? "W" : "L"),
-        vs,
-        el("span", { class: `delta ${m.change > 0 ? "w" : m.change < 0 ? "l" : ""}` }, m.change === null ? "not rated" : signed(m.change)),
-        el("span", { class: "when" }, `${m.mode === "duel" ? "Duel" : "Team battle"} · ${ago(m.at)}`,
-          ...(m.proof ? [" · ", el("a", { class: "shot", href: `/api/proof/${m.id}`, target: "_blank", rel: "noopener" }, "📷 screenshot")] : []))));
-    }
+    $("history").replaceChildren(...(d.matches.length ? d.matches.map((m) => el("li", {},
+      el("b", { class: m.won ? "w" : "l" }, m.won ? "Won" : "Lost"),
+      el("div", {}, "Against ", ...side(m.opponents, m.botsAgainst), ...(m.teammates.length || m.botsWith ? [", with ", ...side(m.teammates, m.botsWith)] : []),
+        el("small", {}, `${MODE[m.mode]}, ${ago(m.at)}.`, ...proofLink(m))),
+      m.change === null ? el("small", {}, "Not rated") : el("b", { class: m.change >= 0 ? "w" : "l" }, signed(m.change)))) : [el("li", {}, "No battles yet.")]));
   }
 
-  // Rating line, one point per battle, with the rank boundaries drawn across
+  // The rating as a course at sea: rank lines across it, a cross for each loss, the ship where it is now
   function drawChart() {
-    chartButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === chartMode)));
-    const pts = profile.history[chartMode] || [];
+    chartButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.chart === chartMode)));
+    const pts = (profile.history[chartMode] || []).map((p) => p.rating);
     const box = $("chart");
     box.replaceChildren();
-    if (pts.length < 2) { $("chart-note").textContent = ""; return; }
-    const W = 640, H = 220, padL = 44, padR = 86, padT = 14, padB = 14;
-    const ratings = pts.map((p) => p.rating);
-    let lo = Math.min(...ratings) - 25, hi = Math.max(...ratings) + 25;
-    if (hi - lo < 120) { const mid = (hi + lo) / 2; lo = mid - 60; hi = mid + 60; }
-    const x = (k) => padL + (k / (pts.length - 1)) * (W - padL - padR);
-    const y = (r) => padT + (1 - (r - lo) / (hi - lo)) * (H - padT - padB);
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${profile.pirate}’s ${chartMode === "duel" ? "duel" : "team battle"} rating went from ${ratings[0]} to ${ratings[ratings.length - 1]} over ${pts.length - 1} battles.`);
-    const add = (tag, attrs, text) => {
-      const n = document.createElementNS(ns, tag);
-      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-      if (text) n.textContent = text;
-      svg.append(n);
-      return n;
-    };
-    for (const t of profile.tiers) {
-      if (t.min === null || t.min <= lo || t.min >= hi) continue;
-      add("line", { class: "band", x1: padL, x2: W - padR + 8, y1: y(t.min), y2: y(t.min) });
-      add("text", { class: "band-label", x: W - padR + 12, y: y(t.min) - 3 }, t.name);
-      add("text", { class: "band-label", x: padL - 6, y: y(t.min) + 4, "text-anchor": "end" }, String(t.min));
-    }
-    add("polyline", { class: "path", points: pts.map((p, k) => `${x(k)},${y(p.rating)}`).join(" ") });
-    pts.forEach((p, k) => {
-      if (k === 0) return;
-      const up = p.rating >= pts[k - 1].rating;
-      add("circle", { class: `dot ${k === pts.length - 1 ? "" : up ? "win" : "loss"}`, cx: x(k), cy: y(p.rating), r: k === pts.length - 1 ? 5 : 3 });
-    });
-    box.append(svg);
-    $("chart-note").textContent = `From ${ratings[0]} to ${ratings[ratings.length - 1]} over ${pts.length - 1} battle${pts.length === 2 ? "" : "s"}.`;
+    if (pts.length < 2) return;
+    const ph = small(), W = ph ? 390 : 1000, H = ph ? 250 : 300, L = 48, R = ph ? 74 : 130, T = 64, B = 26;
+    let lo = Math.min(...pts) - 14, hi = Math.max(...pts) + 14;
+    if (hi - lo < 110) { const mid = (hi + lo) / 2; lo = mid - 55; hi = mid + 55; }
+    const x = (i) => L + (i / (pts.length - 1)) * (W - L - R), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B), r = ART.rnd(4);
+    let waves = "";
+    for (let yy = 12; yy < H; yy += 19) for (let xx = r() * 60; xx < W; xx += 50 + r() * 110) waves += ART.cut(xx, yy, xx + 16 + r() * 36, yy + 2, 1.6, -3);
+    const now = pts.at(-1), won = now >= pts.at(-2), w = ph ? 84 : 120, many = pts.length > 40;
+    box.innerHTML = `<svg class="course" viewBox="0 0 ${W} ${H}" role="img"><path d="${waves}" fill="#35505a"/>` +
+      profile.tiers.filter((t) => t.min !== null && t.min > lo && t.min < hi).map((t) => `<path d="M0 ${y(t.min)}H${W}" stroke="#8fa6ab" stroke-dasharray="2 7"/><text x="10" y="${y(t.min) - 7}" fill="#dcd5c1" font-size="15">${t.name}, ${t.min}</text>`).join("") +
+      `<path d="M${pts.map((v, i) => `${x(i)} ${y(v)}`).join("L")}" fill="none" stroke="#dcd5c1" stroke-width="3" stroke-dasharray="11 6"/>` +
+      pts.slice(0, -1).map((v, i) => (i && v < pts[i - 1] ? `<path d="M${x(i) - 6} ${y(v) - 6}l12 12m0 -12l-12 12" stroke="#e79482" stroke-width="${many ? 2 : 4}"/>` : `<circle cx="${x(i)}" cy="${y(v)}" r="${many ? 3 : 5}" fill="#dcd5c1"/>`)).join("") +
+      `<g transform="translate(${x(pts.length - 1) - w / 2} ${y(now) - w * 0.72})">${ART.ship(SHIP_OF[profile.tiers[tierAt(profile.tiers, now)].name], { ...(won ? RED : BLACK), holes: !won, p: colour(profile.home) }).replace('class="ship"', `width="${w}" height="${w * 0.86}" overflow="visible"`)}</g>` +
+      `<text x="${x(pts.length - 1)}" y="${Math.min(H - 8, y(now) + 36)}" text-anchor="middle" fill="#dcd5c1" font-size="19" font-weight="700">${now}</text></svg>`;
+    box.firstChild.setAttribute("aria-label", `${profile.pirate}’s rating went from ${pts[0]} to ${now} over ${plural(pts.length - 1, "battle")}.`);
   }
 
+  let width = innerWidth;
+  addEventListener("resize", () => {
+    if (innerWidth === width) return;
+    width = innerWidth;
+    if (view === "ladder") { if (data) { renderFleet(); renderFlags(); renderRows(); } }
+    else if (profile) { calmSea(); drawChart(); }
+    else calmSea();
+  });
+
   async function load() {
+    const asked = `${mode}/${server}`;
     try {
-      const res = await fetch(`/api/ladder?mode=${mode}${server ? `&server=${encodeURIComponent(server)}` : ""}`);
+      const res = await fetch(`/api/ladder?${new URLSearchParams({ mode, ...(server ? { server } : {}) })}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || `The server answered ${res.status}.`);
+      if (asked !== `${mode}/${server}`) return; // they've picked something else meanwhile
       data = json;
       render();
     } catch (err) {
@@ -801,6 +783,8 @@
 
   // ===================== Signed-in features =====================
   let me = { signedIn: false };
+  const managed = () => (me.servers || []).filter((s) => s.manager);
+  const isManager = () => managed().length > 0;
   const post = (path, body, isForm = false) => fetch(path, {
     method: "POST",
     headers: isForm ? { "X-Ladder": "1" } : { "Content-Type": "application/json", "X-Ladder": "1" },
@@ -808,7 +792,7 @@
   }).then(async (res) => ({ ok: res.ok, data: await res.json().catch(() => ({})) }));
   const say = (id, text, ok) => { $(id).textContent = text; $(id).className = `msg ${ok ? "ok" : "bad"}`; };
   const here = () => location.pathname + location.search;
-  const signInLink = (label = "Join or sign in with Discord") => el("a", { class: "btn-discord", href: `/auth/login?next=${encodeURIComponent(here())}` }, label);
+  const signInLink = (label = "Join or sign in with Discord") => el("a", { class: "btn", href: `/auth/login?next=${encodeURIComponent(here())}` }, label);
   const options = (select, list, value) => {
     select.replaceChildren(...list.map((s) => el("option", { value: s.id }, s.name)));
     if (value && list.some((s) => s.id === value)) select.value = value;
@@ -816,19 +800,12 @@
 
   function renderAccount() {
     const bar = $("account");
-    $("newcomer").hidden = me.signedIn;
-    $("newcomer-link").href = `/auth/login?next=${encodeURIComponent(here())}`;
     if (!me.signedIn) { bar.replaceChildren(signInLink()); return; }
-    const who = me.player ? me.player.name : me.user.name;
-    const manager = me.servers.some((s) => s.manager);
+    const link = (page, text, title) => el("a", { class: "link", href: `?${page}`, title, ...(view === page ? { "aria-current": "page" } : {}) }, el("span", {}, text));
     bar.replaceChildren(
-      el("a", { class: "btn-report", href: "?report" }, "Report a match"),
-      el("a", { href: "?me#mine-title" }, "My matches"),
-      ...(manager ? [el("a", { href: "?me#admin" }, "Manage players")] : []),
-      ...(me.canSeeLog ? [el("a", { href: "?log" }, "Activity log")] : []),
-      el("a", { href: "?me#profile", title: "Your profile: change your display name or home server" },
-        el("span", { class: "me-name" }, who), ` @${me.user.username}`),
-      el("a", { href: "/auth/logout" }, "Sign out"));
+      el("a", { class: "btn fight", href: "?report" }, "Report a battle"),
+      link("me", me.player ? me.player.name : me.user.name, "Your profile, challenges and results waiting"),
+      ...(isManager() ? [link("manage", "Manage", "Goals, adding pirates and the activity log")] : me.canSeeLog ? [link("log", "Activity log", "Everything that happened on the ladder")] : []));
   }
 
   // Join panel: shown on any page when signed in but not on the ladder yet
@@ -878,7 +855,7 @@
         last = list.filter((p) => !taken.has(p.id));
         results.replaceChildren(...(last.length ? last.map((p) => el("li", {}, Object.assign(
           el("button", { type: "button" }, p.name, el("span", { class: "sub" }, [p.username ? `@${p.username}` : "", p.home].filter(Boolean).join(" · "))),
-          { onclick: () => pick(p) }))) : [el("li", { class: "note", style: "padding:0.4rem 0.6rem" }, "No player by that name on the ladder.")]));
+          { onclick: () => pick(p) }))) : [el("li", { class: "note" }, "No player by that name on the ladder.")]));
         results.hidden = false;
         input.setAttribute("aria-expanded", "true");
       }, 200);
@@ -908,7 +885,7 @@
   function botRow(container, get, set) {
     const row = el("div", { class: "bot-row" });
     const paint = () => {
-      const chips = Array.from({ length: get() }, () => Object.assign(el("span", { class: "chip bot" }, "🤖 Cadesim bot",
+      const chips = Array.from({ length: get() }, () => Object.assign(el("span", { class: "chip bot" }, "Cadesim bot",
         Object.assign(el("button", { type: "button", "aria-label": "Remove a Cadesim bot" }, "×"), { onclick: () => { set(get() - 1); paint(); } }))));
       const add = Object.assign(el("button", { type: "button", class: "secondary" }, "+ Add a Cadesim bot"), { onclick: () => { set(get() + 1); paint(); } });
       add.disabled = get() >= 3;
@@ -920,7 +897,7 @@
 
   function buildSides() {
     botsA = 0; botsB = 0;
-    const managerOf = me.servers.filter((s) => s.manager);
+    const managerOf = managed();
     $("r-for-field").hidden = !managerOf.length;
     $("r-server-field").hidden = rFor !== "others";
     options($("r-server"), managerOf, $("r-server").value);
@@ -1036,11 +1013,11 @@
       if (m.canConfirm) acts.append(act(m.status === "disputed" ? "Settle as reported" : "Confirm", "confirm"));
       if (m.canDispute) acts.append(act("Dispute", "dispute", "secondary danger"));
       if (m.canCancel) acts.append(act("Cancel", "cancel"));
-      if (m.proof) acts.append(el("a", { class: "shot", href: `/api/proof/${m.id}`, target: "_blank", rel: "noopener", style: "align-self:center" }, "📷 screenshot"));
+      if (m.proof) acts.append(el("a", { href: `/api/proof/${m.id}`, target: "_blank", rel: "noopener" }, "Screenshot"));
       ul.append(el("li", {},
-        el("p", { class: "line", style: "margin:0" }, el("b", {}, m.winners.join(", ")), " beat ", m.losers.join(", "),
+        el("p", { class: "line", style: "font-size:19px" }, el("b", {}, m.winners.join(", ")), " beat ", m.losers.join(", "),
           m.status === "disputed" ? el("span", { class: "tag disputed" }, "disputed") : null),
-        el("p", { class: "meta" }, `#${m.id} · ${m.mode === "duel" ? "Duel" : "Team battle"} · ${m.reportedByMe ? "you reported it" : "reported " + ago(m.reportedAt)}` +
+        el("p", { class: "meta" }, `#${m.id} · ${MODE[m.mode]} · ${m.reportedByMe ? "you reported it" : "reported " + ago(m.reportedAt)}` +
           (m.mine ? "" : " · a dispute in a server you manage") +
           (m.status === "pending" ? ` · counts in about ${hoursLeft(m.countsAt)} h unless disputed` : " · waiting for a server manager")),
         acts));
@@ -1058,9 +1035,6 @@
       options($("pf-home"), servers, me.player.home);
       $("pf-page").href = `?id=${me.user.id}`;
     }
-    const managerOf = me.servers.filter((s) => s.manager);
-    $("admin").hidden = !managerOf.length;
-    options($("ad-server"), managerOf, $("ad-server").value);
   }
   const saveDms = async () => {
     const { ok, data } = await post("/api/notifications", { challenges: $("dm-challenges").checked, results: $("dm-results").checked });
@@ -1090,9 +1064,9 @@
       });
       let line, meta;
       if (c.status === "accepted") {
-        line = [`You vs `, el("b", {}, c.otherName), " — accepted"];
+        line = [`You vs `, el("b", {}, c.otherName), ", accepted"];
         meta = "Fight in Cadesim, then report the result.";
-        acts.append(el("a", { class: "primary", style: "text-decoration:none", href: `?report&vs=${c.other}&challenge=${c.id}` }, "Report result"));
+        acts.append(el("a", { class: "primary", href: `?report&vs=${c.other}&challenge=${c.id}` }, "Report result"));
       } else if (c.incoming) {
         line = [el("b", {}, c.otherName), " challenged you to a duel"];
         meta = `Open for about ${hours(c.expiresAt)} more hours.`;
@@ -1102,7 +1076,7 @@
         meta = `Waiting for them to answer · open for about ${hours(c.expiresAt)} more hours.`;
         acts.append(act("Withdraw", "withdraw"));
       }
-      ul.append(el("li", {}, el("p", { class: "line", style: "margin:0" }, ...line), el("p", { class: "meta" }, meta), acts));
+      ul.append(el("li", {}, el("p", { class: "line", style: "font-size:19px" }, ...line), el("p", { class: "meta" }, meta), acts));
     }
   }
   $("ch-go").addEventListener("click", async () => {
@@ -1138,6 +1112,7 @@
     if (view === "report" && me.signedIn) { buildSides(); prefillChallenge(); }
     if (view === "pirate") renderChallengeButton();
     if (view === "log" && me.signedIn) loadLog(true);
+    if (view === "manage" && isManager()) openManage();
     if (view === "me" && me.signedIn) {
       renderProfile();
       await loadMine();
@@ -1151,7 +1126,7 @@
   function renderChallengeButton() {
     const btn = $("challenge-btn");
     const theirId = profile?.id || pirateId;
-    btn.hidden = !(me.signedIn && me.player && theirId && theirId !== me.user.id);
+    $("challenge").hidden = !(me.signedIn && me.player && theirId && theirId !== me.user.id);
     btn.onclick = async () => {
       btn.disabled = true;
       const { ok, data } = await post("/api/challenge", { opponent: theirId });
@@ -1160,9 +1135,76 @@
     };
   }
 
+  // ----- Goals, for managers -----
+  let editing = null; // the goal being changed, or null for a new one
+  const iso = (d) => d.toISOString().slice(0, 10);
+  /** The whole of this month, or of the next one in its last week. In game time. */
+  function goalMonth() {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const [y, m, d] = today.split("-").map(Number), end = (k) => new Date(Date.UTC(y, m + k, 0));
+    const next = d > end(0).getUTCDate() - 7 ? 1 : 0;
+    return [iso(new Date(Date.UTC(y, m - 1 + next, 1))), iso(end(next))];
+  }
+  const goalForm = () => ({ target: Number($("g-target").value), start: $("g-start").value, end: $("g-end").value, games: $("g-games").value,
+    prize: $("g-prize").value.trim(), ladder: $("g-ladder").value, server: $("g-server").value });
+  function previewGoal() {
+    const g = goalForm();
+    $("g-preview").replaceChildren(...(g.target > 0 && g.start && g.end ? [`If all flags together report `, el("b", {}, goalGames(g, g.target)), ` from ${day(g.start, true)} to ${day(g.end, true)}, the top of the ${goalLadder(g)} ladder wins `, el("b", {}, g.prize || "the prize"), "."] : ["Fill in the number of battles and both days."]));
+  }
+  function editGoal(g) {
+    editing = g;
+    const [start, end] = g ? [g.start, g.end] : goalMonth();
+    for (const [id, v] of Object.entries({ "g-target": g ? g.target : 50, "g-start": start, "g-end": end, "g-games": g ? g.games : "any", "g-prize": g ? g.prize : "", "g-ladder": g ? g.ladder : "team" })) $(id).value = v;
+    $("g-form-title").textContent = g ? "Change this goal" : "New goal";
+    $("g-go").textContent = g ? "Save the changes" : "Start this goal";
+    $("g-cancel").hidden = !g;
+    $("g-server-field").hidden = Boolean(g) || managed().length < 2;
+    previewGoal();
+  }
+  // The ladder's numbers can be a minute old: fetch them again so the change shows at once
+  const freshLadder = () => Promise.all(["team", "duel"].map((m) => fetch(`/api/ladder?mode=${m}`, { cache: "reload" }).catch(() => {})));
+  async function loadGoals() {
+    const res = await fetch("/api/goals");
+    const list = res.ok ? await res.json() : [];
+    $("g-list").replaceChildren(...list.map((g) => {
+      const act = (label, cls, onclick) => Object.assign(el("button", { type: "button", class: cls }, label), { onclick });
+      return el("li", {},
+        el("p", { style: "font-size:19px" }, el("b", {}, goalName(g)), `: ${goalLine(g)}`),
+        el("p", { class: "meta" }, `Prize: ${g.prize}. `, ...goalPrizeLine(g), managed().length > 1 ? ` Set by ${g.serverName}.` : ""),
+        el("div", { class: "acts" },
+          g.state === "over" ? null : act("Change", "secondary", () => { editGoal(g); say("g-msg", "", true); $("g-form-title").scrollIntoView({ block: "start" }); $("g-target").focus({ preventScroll: true }); }),
+          act("Remove", "secondary danger", async () => {
+            if (!confirm(`Remove this goal (${g.prize})? It disappears from the ladder.`)) return;
+            const { ok, data } = await post(`/api/goals/${g.id}/remove`, {});
+            say("g-msg", ok ? "Goal removed." : data.error || "That didn't work.", ok);
+            if (editing?.id === g.id) editGoal(null);
+            loadGoals();
+            freshLadder();
+          })));
+    }));
+  }
+  function openManage() {
+    options($("ad-server"), managed(), $("ad-server").value);
+    options($("g-server"), managed(), $("g-server").value);
+    editGoal(null);
+    loadGoals();
+    if (location.hash) document.querySelector(location.hash)?.scrollIntoView({ block: "start" });
+  }
+  ["g-target", "g-start", "g-end", "g-games", "g-prize", "g-ladder"].forEach((id) => $(id).addEventListener("input", previewGoal));
+  $("g-cancel").addEventListener("click", () => editGoal(null));
+  $("g-go").addEventListener("click", async () => {
+    $("g-go").disabled = true;
+    const { ok, data } = await post(editing ? `/api/goals/${editing.id}` : "/api/goals", goalForm());
+    $("g-go").disabled = false;
+    if (!ok) return say("g-msg", data.error || "That didn't work.", false);
+    say("g-msg", editing ? "Saved. The ladder shows the change." : "Done. Everyone sees it above the ladder.", true);
+    editGoal(null);
+    loadGoals();
+    freshLadder();
+  });
+
   // ----- Activity log -----
   let logOldest = null;
-  const ACTION_ICON = { player: "⚓", match: "⚔️", challenge: "🏴" };
   async function loadLog(fresh) {
     if (fresh) {
       logOldest = null;
@@ -1176,15 +1218,15 @@
       return;
     }
     if (fresh) {
-      const managed = me.servers.filter((s) => s.manager);
+      const mine = managed();
       $("log-scope").textContent = data.everything ? "You're a ladder admin: this is everything, across every server." : "Activity in the servers you manage.";
-      const choices = data.everything ? [{ id: "", name: "All servers" }, ...me.servers] : managed.length > 1 ? [{ id: "", name: "All my servers" }, ...managed] : managed;
+      const choices = data.everything ? [{ id: "", name: "All servers" }, ...me.servers] : mine.length > 1 ? [{ id: "", name: "All my servers" }, ...mine] : mine;
       if ($("log-server").options.length !== choices.length) options($("log-server"), choices, server);
     }
     const who = (p) => (p ? el("a", { href: `?id=${p.id}` }, p.name) : el("i", {}, "The ladder"));
     for (const e of data.entries) {
       const kind = e.action.split(".")[0];
-      const parts = [ACTION_ICON[kind] || "•", " ", who(e.actor), ` ${e.what}`];
+      const parts = [who(e.actor), ` ${e.what}`];
       if (e.target && e.target.id !== e.actor?.id) parts.push(kind === "challenge" ? " · " : ": ", who(e.target));
       if (e.match) parts.push(" · ", el("b", {}, `#${e.match}`));
       const when = new Date(e.at);
@@ -1201,42 +1243,43 @@
   $("log-more").addEventListener("click", () => loadLog(false));
 
   // ===================== Which page =====================
-  const view = params.has("report") ? "report" : params.has("me") ? "me" : params.has("log") ? "log" : (pirate || pirateId) ? "pirate" : "ladder";
-  function showOnly(id, title, lede) {
-    $("ladder-view").hidden = true;
-    $("controls").hidden = true;
+  const PAGES = {
+    report: ["Report a battle", "Duels and team battles, with a screenshot of the result."],
+    me: ["Your account", "Your profile, challenges and results waiting."],
+    manage: ["Manage", "Goals, adding pirates and the activity log."],
+    log: ["Activity log", "Who joined, reported, confirmed, disputed and challenged."],
+  };
+  /** Swaps a page's content for a short message, e.g. when it needs signing in. */
+  const instead = (title, text, ...more) => $(`${view}-view`).replaceChildren(el("section", { class: "panel" }, el("h2", {}, title), el("p", { class: "note", style: "margin-bottom:14px" }, text), ...more));
+
+  document.body.dataset.view = PAGES[view] ? "page" : view;
+  $(`${view}-view`).hidden = view === "pirate"; // the pirate page shows once it's loaded
+  if (view !== "ladder") {
     $("crumb").hidden = false;
-    $(id).hidden = false;
-    $("title").textContent = title;
-    $("lede").textContent = lede;
-    document.title = `${title} · Cadesim Ladder`;
+    try { $("crumb").href = `./${sessionStorage.getItem("ladder") || ""}`; } catch {} // back to the flag and battles they were looking at
   }
-  if (view === "pirate") {
-    loadPirate().then(() => renderChallengeButton());
-  } else if (view === "log") {
-    showOnly("log-view", "Activity log", "Who joined, renamed, reported, confirmed, disputed and challenged");
-    loadMe().then(() => {
-      if (!me.signedIn) $("log-view").replaceChildren(el("section", { class: "panel" }, el("h2", {}, "Sign in first"),
-        el("p", { class: "note" }, "The activity log is for server managers and ladder admins."), signInLink("Sign in with Discord")));
-    });
-  } else if (view === "report" || view === "me") {
+  if (PAGES[view]) {
+    [$("title").textContent, $("lede").textContent] = PAGES[view];
+    document.title = `${PAGES[view][0]}, Cadesim Ladder`;
+    calmSea();
     // Keep the account page fresh: new challenges and results show up without reloading
     if (view === "me") setInterval(() => { if (me.player && !document.hidden) { loadChallenges(); loadMine(); } }, 60 * 1000);
-    const title = view === "report" ? "Report a match" : "My matches";
-    showOnly(view === "report" ? "report-view" : "me-view", view === "report" ? title : "Your account", view === "report" ? "Duels and team battles, with a screenshot" : "Your profile, matches waiting, and manager tools");
     loadMe().then(() => {
       if (!me.signedIn) {
-        $(view === "report" ? "report-view" : "me-view").replaceChildren(el("section", { class: "panel" },
-          el("h2", {}, "Sign in first"), el("p", { class: "note" }, "Sign in with your Discord account to report matches and see yours. Nothing is posted for you."), signInLink()));
-      } else if (!me.player) {
-        $(view === "report" ? "report-view" : "me-view").hidden = view === "report";
-      }
+        instead("Sign in first", view === "report" || view === "me" ? "Sign in with your Discord account to report battles and see yours. Nothing is posted for you."
+          : "This page is for server managers and ladder admins.", signInLink());
+      } else if (view === "manage" && !isManager()) {
+        instead("For managers", "This page is for people who manage a Discord server on the ladder. If you’ve just become one, sign out and in again.", el("a", { class: "secondary", href: "/auth/logout" }, "Sign out"));
+      } else if (view === "report" && !me.player) $("report-view").hidden = true;
     });
   } else {
-    load();
-    setInterval(load, 2 * 60 * 1000);
+    if (view === "pirate") loadPirate().then(() => renderChallengeButton());
+    else {
+      load();
+      setInterval(load, 2 * 60 * 1000);
+    }
+    loadMe();
   }
-  if (view === "ladder" || view === "pirate") loadMe();
 })();
 </script>
 </body>

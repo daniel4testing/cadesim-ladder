@@ -8,6 +8,7 @@ import { ladderData, pirateData } from "./site.js";
 import { run } from "./db.js";
 import { login, callback, logout } from "./auth.js";
 import { handleApi } from "./api.js";
+import { closeGoals } from "./goals.js";
 
 let originSaved = false;
 
@@ -23,7 +24,7 @@ export default {
   },
 
   // Every 5 minutes (wrangler.toml): register the commands if they changed, count unconfirmed
-  // results, fill in server names, and on Mondays post each server's weekly ladder
+  // results, close finished goals, fill in server names, and on Mondays post each server's weekly ladder
   async scheduled(controller, env, ctx) {
     ctx.waitUntil((async () => {
       try {
@@ -41,6 +42,11 @@ export default {
         await autoConfirm(env);
       } catch (err) {
         console.error("Auto-confirm failed:", err);
+      }
+      try {
+        await closeGoals(env);
+      } catch (err) {
+        console.error("Closing goals failed:", err);
       }
       try {
         await fillServerNames(env);

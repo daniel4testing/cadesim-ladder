@@ -4,6 +4,7 @@
 import { all, one, run, marks, logActivity } from "./db.js";
 import { api, PROOF_TYPES, PROOF_MAX_BYTES, linkExpiry } from "./discord.js";
 import { readSession } from "./auth.js";
+import { managedGoals, saveGoal, removeGoal } from "./goals.js";
 import {
   savePlayer, searchPlayers, cleanName, NAME_HELP, createMatch, saveProof, notRegistered, claim, settle,
   pirates, side, list, md, MODE_NAME, AUTO_CONFIRM_HOURS, MAX_TEAM, botsLabel, openChallenge, challengeMessage, resultButtons,
@@ -47,6 +48,13 @@ export async function handleApi(request, env, url, ctx) {
   if (path === "/api/my-challenges" && request.method === "GET") return myChallenges(env, session);
   const ch = /^\/api\/challenge\/(\d+)\/(accept|decline|withdraw)$/.exec(path);
   if (ch && request.method === "POST") return challengeAction(env, session, Number(ch[1]), ch[2], ctx);
+  if (path === "/api/goals" && request.method === "GET") return json(await managedGoals(env, session.managers));
+  const goal = /^\/api\/goals(?:\/(\d+)(\/remove)?)?$/.exec(path);
+  if (goal && request.method === "POST") {
+    const id = goal[1] ? Number(goal[1]) : null;
+    const done = goal[2] ? await removeGoal(env, session, id) : await saveGoal(env, session, await request.json().catch(() => ({})), id);
+    return done.error ? fail(done.error, done.status) : json({ ok: true, id: done.id });
+  }
   if (path === "/api/activity" && request.method === "GET") return activity(env, session, url);
   return fail("Not found.", 404);
 }
@@ -389,6 +397,9 @@ const ACTIONS = {
   "challenge.accepted": "accepted a challenge",
   "challenge.declined": "declined a challenge",
   "challenge.withdrawn": "withdrew a challenge",
+  "goal.created": "set a goal",
+  "goal.changed": "changed a goal",
+  "goal.removed": "removed a goal",
 };
 
 async function activity(env, session, url) {
