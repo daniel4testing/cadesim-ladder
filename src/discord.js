@@ -51,7 +51,7 @@ export function message(content, { ephemeral = false, ping = [], components, emb
 export const privately = (content) => message(content, { ephemeral: true });
 
 // Replaces the message a button was on, and removes its buttons
-export const update = (content) => ({ type: 7, data: { content, components: [], allowed_mentions: { parse: [] } } });
+export const update = (content, embeds = []) => ({ type: 7, data: { content, embeds, components: [], allowed_mentions: { parse: [] } } });
 
 export const userOf = (i) => (i.member?.user || i.user).id;
 export const isManager = (i) => (BigInt(i.member?.permissions || "0") & MANAGER) !== 0n;

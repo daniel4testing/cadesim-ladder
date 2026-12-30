@@ -7,9 +7,10 @@ import { readSession } from "./auth.js";
 import { managedGoals, saveGoal, removeGoal } from "./goals.js";
 import {
   savePlayer, searchPlayers, cleanName, NAME_HELP, createMatch, saveProof, notRegistered, claim, settle,
-  pirates, side, list, md, MODE_NAME, AUTO_CONFIRM_HOURS, MAX_TEAM, botsLabel, openChallenge, challengeMessage, resultButtons,
-  dmChallenge, CHALLENGE_HOURS,
+  pirates, side, md, AUTO_CONFIRM_HOURS, MAX_TEAM, botsLabel, openChallenge, challengeMessage, resultButtons,
+  dmChallenge, CHALLENGE_HOURS, addNote, matchCard, disputeText,
 } from "./ladder.js";
+import { COLOUR } from "./look.js";
 
 const json = (payload, status = 200, extra = {}) =>
   new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra } });
@@ -141,10 +142,10 @@ async function report(request, env, session) {
   const confirmers = playing ? (winners.includes(session.uid) ? losers : winners) : everyone;
   const m = await createMatch(env, { mode, guild: g.guild_id, channel: g.channel_id, reporter: session.uid,
     winners, losers, confirmers, source: playing ? "site" : "site-admin", ctx: null, bots });
-  const content = `${m.content}\n🌐 Reported on the website by <@${session.uid}>${playing ? "" : " (server manager, for the players)"} · screenshot below`;
+  addNote(m, `Reported on the website by <@${session.uid}>${playing ? "" : ", a server manager, for the players"}`);
   try {
     await saveProof(env, m.id, g.channel_id, { bytes: new Uint8Array(await file.arrayBuffer()), name: `match-${m.id}.${PROOF_TYPES[type]}`, type },
-      { content: content.slice(0, 2000), components: m.components, allowed_mentions: { parse: [], users: confirmers } });
+      { content: m.content.slice(0, 2000), embeds: m.embeds, components: m.components, allowed_mentions: { parse: [], users: confirmers } });
   } catch (err) {
     console.error(`Couldn't post match ${m.id} in ${g.channel_id}:`, err.message);
     await run(env, "UPDATE matches SET status = 'cancelled', settled_at = ? WHERE id = ?", Date.now(), m.id);
@@ -203,7 +204,7 @@ async function matchAction(env, session, id, action) {
     if (!confirmer && !manager) return fail("Only the other side (or a server manager) can confirm this one.", 403);
     if (match.status === "disputed" && !manager) return fail("This result is disputed, so a server manager needs to settle it.", 403);
     if (!(await claim(env, id, ["pending", "disputed"]))) return fail(`Match #${id} is already settled.`, 409);
-    note = `✅ **Match #${id}** · ${MODE_NAME[match.mode]} · confirmed by <@${session.uid}> on the website\n${await settle(env, match, players)}`;
+    note = matchCard(match, "confirmed", `${await settle(env, match, players)}\n-# Confirmed by <@${session.uid}> on the website`, COLOUR.won);
     await logActivity(env, { actor: session.uid, action: match.status === "disputed" ? "match.settled" : "match.confirmed", match: id, guild: match.guild_id, detail: "website" });
   } else if (action === "dispute") {
     if (!confirmer) return fail("Only the other side can dispute this one.", 403);
@@ -211,18 +212,16 @@ async function matchAction(env, session, id, action) {
     if (!changed.meta.changes) return fail(`Match #${id} can't be disputed any more.`, 409);
     await logActivity(env, { actor: session.uid, action: "match.disputed", match: id, guild: match.guild_id, detail: "website" });
     const names = await pirates(env, players.map((p) => p.user_id));
-    note = `⚠️ **Match #${id}** · ${MODE_NAME[match.mode]} · disputed by <@${session.uid}> on the website\n` +
-      `Reported: ${list(names, side(players, "W"), match.bots_w)} beat ${list(names, side(players, "L"), match.bots_l)}\n` +
-      `A server manager can settle it with \`/cadesim resolve match:${id}\`.`;
+    note = matchCard(match, "disputed", disputeText(names, match, players, `<@${session.uid}> on the website`), COLOUR.lost);
   } else {
     if (match.reporter !== session.uid && !manager) return fail("Only the person who reported it (or a server manager) can cancel it.", 403);
     const changed = await run(env, "UPDATE matches SET status = 'cancelled', settled_at = ? WHERE id = ? AND status IN ('pending', 'disputed')", Date.now(), id);
     if (!changed.meta.changes) return fail(`Match #${id} is already settled.`, 409);
     await logActivity(env, { actor: session.uid, action: "match.cancelled", match: id, guild: match.guild_id, detail: "website" });
-    note = `🗑️ Match #${id} was cancelled by <@${session.uid}> on the website.`;
+    note = matchCard(match, "cancelled", `Cancelled by <@${session.uid}> on the website.`, COLOUR.quiet);
   }
   try {
-    await api(env, `/channels/${match.channel_id}/messages`, "POST", { content: note.slice(0, 2000), allowed_mentions: { parse: [] } });
+    await api(env, `/channels/${match.channel_id}/messages`, "POST", { embeds: [note], allowed_mentions: { parse: [] } });
   } catch (err) {
     console.error(`Couldn't post the update for match ${id}:`, err.message);
   }
@@ -296,7 +295,7 @@ async function sendChallenge(env, session, body, ctx) {
   const msg = await challengeMessage(env, id, session.uid, opponent);
   try {
     const posted = await api(env, `/channels/${g.channel_id}/messages`, "POST", {
-      content: `${msg.content}\n🌐 Sent from the website`, components: msg.components, allowed_mentions: { parse: [], users: [opponent] },
+      content: msg.content, embeds: msg.embeds, components: msg.components, allowed_mentions: { parse: [], users: [opponent] },
     });
     await run(env, "UPDATE challenges SET message_id = ? WHERE id = ?", posted.id, id);
   } catch (err) {
@@ -344,18 +343,18 @@ async function challengeAction(env, session, id, action, ctx) {
     if (!changed.meta.changes) return fail("This challenge has already been answered.", 409);
     if (action === "accept") {
       edit = resultButtons(c.id, c.challenger, c.opponent, names).data;
-      note = `<@${c.challenger}>, **${md(names[c.opponent])}** accepted your challenge on the website! ⚔️`;
-      dmText = `⚔️ **${md(names[c.opponent])}** accepted your challenge! Fight in Cadesim, then report the result.`;
+      note = `<@${c.challenger}>, **${md(names[c.opponent])}** accepted your challenge on the website!`;
+      dmText = `**${md(names[c.opponent])}** accepted your challenge! Fight in Cadesim, then report the result.`;
     } else {
-      edit = { content: `🏳️ <@${c.opponent}> declined the challenge from <@${c.challenger}> (on the website).`, components: [] };
-      dmText = `🏳️ **${md(names[c.opponent])}** declined your challenge.`;
+      edit = { content: `<@${c.opponent}> declined the challenge from <@${c.challenger}> (on the website).`, embeds: [], components: [] };
+      dmText = `**${md(names[c.opponent])}** declined your challenge.`;
     }
     logAction = `challenge.${to}`;
   } else {
     if (session.uid !== c.challenger && !session.managers.includes(c.guild_id)) return fail("Only the challenger can withdraw this.", 403);
     const changed = await run(env, "UPDATE challenges SET status = 'withdrawn' WHERE id = ? AND status = 'open'", id);
     if (!changed.meta.changes) return fail("This challenge has already been answered.", 409);
-    edit = { content: `<@${c.challenger}> withdrew the challenge (on the website).`, components: [] };
+    edit = { content: `<@${c.challenger}> withdrew the challenge (on the website).`, embeds: [], components: [] };
     logAction = "challenge.withdrawn";
   }
   await logActivity(env, { actor: session.uid, action: logAction, target: session.uid === c.challenger ? c.opponent : c.challenger, guild: c.guild_id, detail: `#${id} (website)` });
@@ -363,10 +362,10 @@ async function challengeAction(env, session, id, action, ctx) {
   // Update the challenge message in Discord (or post a new one if it was sent from a slash command)
   try {
     if (c.message_id) await api(env, `/channels/${c.channel_id}/messages/${c.message_id}`, "PATCH", { ...edit, allowed_mentions: { parse: [] } });
-    else if (!note) await api(env, `/channels/${c.channel_id}/messages`, "POST", { content: edit.content, allowed_mentions: { parse: [] } });
+    else if (!note) await api(env, `/channels/${c.channel_id}/messages`, "POST", { ...edit, allowed_mentions: { parse: [] } });
     if (note) {
       await api(env, `/channels/${c.channel_id}/messages`, "POST", c.message_id ? { content: note, allowed_mentions: { parse: [], users: [c.challenger] } }
-        : { ...edit, content: `${note}\n${edit.content}`, allowed_mentions: { parse: [], users: [c.challenger] } });
+        : { ...edit, content: note, allowed_mentions: { parse: [], users: [c.challenger] } });
     }
   } catch (err) {
     console.error(`Couldn't update challenge ${id} in Discord:`, err.message);

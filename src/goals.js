@@ -7,7 +7,8 @@ import { AUTO_CONFIRM_HOURS } from "./ladder.js";
 
 const DAY = 86400000;
 const GAME_ZONE = "America/Los_Angeles"; // dates are in game time, the clock players see in Puzzle Pirates
-const SETTLE_HOURS = AUTO_CONFIRM_HOURS + 1; // the last day's results can still be confirmed for this long
+// The last day's results can still be confirmed for this long. A function, because ladder.js and this file import each other.
+const settleHours = () => AUTO_CONFIRM_HOURS + 1;
 const SHOWN_AFTER = 14 * DAY; // a finished goal stays on the ladder this long
 const MAX_OPEN = 3; // goals running or coming up at once, per server
 export const GOAL_GAMES = ["any", "duel", "team"];
@@ -135,7 +136,7 @@ export async function removeGoal(env, session, id) {
 /** Every 5 minutes: finished goals keep their final count and winner, whatever happens on the ladder later. */
 export async function closeGoals(env) {
   const now = Date.now();
-  for (const g of await all(env, "SELECT * FROM goals WHERE removed = 0 AND closed_at IS NULL AND ends_at <= ? LIMIT 10", now - SETTLE_HOURS * 3600000)) {
+  for (const g of await all(env, "SELECT * FROM goals WHERE removed = 0 AND closed_at IS NULL AND ends_at <= ? LIMIT 10", now - settleHours() * 3600000)) {
     const count = await progress(env, g);
     const top = count >= g.target ? await leader(env, g, g.ends_at) : null;
     await run(env, "UPDATE goals SET closed_at = ?, final_count = ?, winner = ? WHERE id = ? AND closed_at IS NULL", now, count, top?.user_id ?? null, g.id);
